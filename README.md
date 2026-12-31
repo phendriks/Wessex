@@ -1,4 +1,10 @@
-# Wessex · Frankfurt
+# Wessex · Van rondhuis tot heiligdom
+
+Open docs/index.html om direct lokaal te spelen. Gebruik Bouwen en daarna tweemaal +1 beurt. Na het tweede rondhuis ontgrendel je steenwinning. Die ontdekking opent de groeve, de taakverdeling, de vier kennislijnen en handel. De papieren nevel trekt terug naarmate je dorp groeit.
+
+Met Simuleren laat je een automatische speler de stam besturen. Pauzeer om zelf verder te spelen. Het tandwiel biedt stappen van tien beurten en een volledige ronde. De lokale simulatie blijft apart van de wereldklok. De legenda toont zes groeifasen, negentien kennisstappen en zeven soorten gebouwen. Download het spriteblad via Alle symbolen.
+
+## Online spelen
 
 Het project is gekoppeld. De database en Edge Function zijn al geïnstalleerd. Plaats docs/index.html op GitHub Pages. Stel in Supabase bij Authentication de Site URL in. Maak voor je vrienden bevestigde accounts via Authentication → Users → Add user, of configureer je eigen SMTP-server voor registratie.
 
@@ -8,12 +14,12 @@ Zet de map docs met index.html in de hoofdmap van de repository. Selecteer in Se
 
 ## Eerste spel en controle
 
-- Open de site, registreer, bevestig je e-mailadres en log in. Vul een dorpsnaam in en kies Mijn wereld openen. De eerste deelname start de klok.
+- Kies Online spelen, registreer, bevestig je e-mailadres en log in. Vul een dorpsnaam in en kies Mijn wereld openen. De eerste deelname start de klok.
 - Open Vrienden & ranglijst en deel de wereldcode privé. Wie de code en een account heeft, kan toetreden zolang er ruimte is. Er is geen afzonderlijke beheerder voor het verwijderen van spelers.
 - Test met een tweede account in een privévenster. Voer daar een andere dorpsnaam en de code in en kies Deelnemen. Terugkerende spelers kunnen de naam leeg laten. Bewaar de code ook buiten de browser.
-- Geef 25 hout aan de tweede stam en kies daar Nu verversen. Controleer beide voorraden en kronieken. Andere zichtbare schermen verversen om de 30 seconden.
+- Laat elke speler een tweede rondhuis bouwen. Controleer de ranglijst na de bouw. De wereld ververst elke 30 seconden.
 - Elke speler kan één eigen wereld openen en aan werelden van vrienden deelnemen. Er zijn acht vaste startlocaties per wereld. Na de eindstand blijft het klassement beschikbaar. Voor een volgende ronde kan een andere vriend een eigen wereld openen.
-- De tijd wordt bij elk serververzoek voor alle stammen bijgewerkt. Ook na een lange pauze gaan er geen beurten verloren. Laatkomers starten met de basisvoorraad in de actuele beurt. Spelers handelen met vier vaste handelsposten. Onderling kunnen ze direct goederen schenken. De routes zijn schematisch en de vaste handelsposten houden voor iedereen dezelfde brugvereisten.
+- De tijd wordt bij elk serververzoek voor alle stammen bijgewerkt. Ook na een lange pauze gaan er geen beurten verloren. Laatkomers starten met de basisvoorraad in de actuele beurt. Spelers handelen met vier vaste handelsposten. De stadstaten blijven onafhankelijk. Er zijn geen verbindingslijnen of onderlinge goederenstromen.
 - De server accepteert alleen spelopdrachten. De simulatieknop en lokale import ontbreken online. Gelijktijdige wijzigingen worden gecontroleerd met een wereldversie en opdrachtnummer per speler.
 - Wijzig CONFIG voor een nieuwe installatie in zowel docs/index.html als de serverfunctie en publiceer beide opnieuw. Verander het tempo niet tijdens een lopende wereld.
 

@@ -17,7 +17,7 @@ const branches=['Bouwkunst','Ambacht','Kennis & rituelen','Krijgers'];
 const tree=[
  [
  ['Houten rondhuizen & palissade','De eerste twaalf bewoners vinden hier onderdak.'],
- ['Steenwinning & droogstapelen','Ontsluit de steengroeve. Wijs er na afloop arbeiders aan toe.',3,[35,0,0,15]],
+ ['Steenwinning & droogstapelen','Ontsluit de steengroeve. Twee bewoners gaan er aan de slag.',3,[35,0,0,15]],
  ['Houten paalbruggen & veerdiensten','Open de routes over de Avon en de Theems. Hoogwater vertraagt je karavanen niet meer.',6,[80,35,8,35]],
  ['Aarden wallen & hillfort-versterking','Een ringwal rond het dorp geeft 2 verdediging tegen rovers.',8,[140,95,20,50]],
  ['Groot stenen heiligdom','Ontgrendel de bouw van de steencirkel. Pelgrims zullen van heinde en verre komen.',10,[120,175,40,90,35]]
@@ -64,15 +64,15 @@ const interval=4*3600000/t;
 const saveKey='wessex-v1-'+[t,m,p].join('-');
 const year=n=>n===p?900:1150-n*(250/p);
 function fresh(name='Dunmere'){
- return {name,turn:0,stamp:Date.now(),stock:[145,10,38,145,70,85,0],pop:12,growth:0,jobs:[4,0,3,5],tech:[0,0,0,0],level:[0,0,0,0,0,0,0],buff:{},build:null,study:null,trip:null,eventAt:delay(),log:[
- {turn:0,title:'Je stam vestigt zich op Salisbury Plain.',detail:'De palissade staat. Onderzoek steenwinning om de eerste sarsenstenen te delven.',icon:'flag'},
+ return {name,camp:true,turn:0,stamp:Date.now(),stock:[30,0,0,42,0,85,0],pop:4,growth:0,jobs:[2,0,0,2],tech:[0,0,0,0],level:[0,0,0,0,0,0,0],buff:{},build:null,study:null,trip:null,eventAt:delay(),log:[
+ {turn:0,title:'Je stam vestigt zich op Salisbury Plain.',detail:'Bouw een tweede rondhuis om nieuwe gezinnen te verwelkomen.',icon:'flag'},
  {turn:0,title:'De dorpsoudste opent de raad.',detail:'Kies een naam voor je stam en bepaal welke kennis je wilt doorgeven.',icon:'book'}]};
 }
-let game;
+let game=fresh();
 function log(title,detail,icon='log'){game.log.unshift({turn:game.turn,title,detail,icon})}
 const has=(branch,level)=>game.tech[branch]>=level;
 const done=()=>game.turn>=p;
-const space=()=>12+4*game.level[0];
+const space=()=>game.camp?4:12+4*game.level[0];
 const foodCap=()=> (320+game.level[1]*250)*(game.buff.salt?1.25:1);
 const free=()=>game.pop-game.jobs.reduce((a,b)=>a+b,0);
 const defense=()=>[1,2,4,8][game.tech[3]]+(has(0,3)?2:0);
@@ -93,7 +93,15 @@ function rates(){
  (has(1,3)?2:0)+(has(3,1)?1:0)+Math.max(0,Math.min(40-game.stock[5],free()*2)),council+h*8];
 }
 function add(i,v){game.stock[i]=clamp(game.stock[i]+v,i===5?10:0,i===5?100:i===3?foodCap():Infinity)}
+const opening=['Tweede rondhuis','Nieuwe gezinnen brengen gereedschap en voorraden mee.',2,[20]];
+const phase=s=>s.camp?0:s.level[6]?5:s.tech[0]>=3?4:s.tech[0]>=2||s.level[0]>=2?3:s.tech[0]>=1?2:1;
 function begin(research,id){
+ if(game.camp){
+  if(done()||research||id!==0||game.build||!afford(costs(opening[3],1)))return;
+  pay(costs(opening[3],1));let total=time(opening[2]);
+  game.build={id:0,total,left:total,speed:1,opening:true};log('Tweede rondhuis gestart.','Na de bouw komen acht nieuwe bewoners.','build');return;
+ }
+ if(!has(0,1)&&(!research||id!==0))return;
  let k=research?'study':'build',level=research?game.tech[id]+1:game.level[id]+1;
  let entry=research?tree[id][level]:buildings[id];
  if(done()||game[k]||!entry||!research&&(level>entry[4]||id===6&&!has(0,4)||id===3&&!has(0,1)))return;
@@ -107,11 +115,16 @@ function progress(k){
  a.left-=a.speed;
  if(a.left>1e-8)return;
  const id=a.id;
+ if(a.opening){
+  game.camp=false;game.pop=12;game.jobs=[4,0,3,5];game.build=null;
+  [115,10,38,95,70,0,5].forEach((v,i)=>add(i,v));
+  log('Tweede rondhuis voltooid.','Acht nieuwe bewoners. Onderzoek nu steenwinning.','village');return;
+ }
  if(k==='build'){
   game.level[id]++;add(6,id===6?800:10);
   log(buildings[id][0]+' voltooid.',buildings[id][1]+(id===6?'':' +10 aanzien.'),'build');
  }else{
-  game.tech[id]++;add(6,12);let [name,info]=tree[id][game.tech[id]];
+  game.tech[id]++;if(id===0&&game.tech[0]===1){game.jobs=[3,2,2,5]}add(6,12);let [name,info]=tree[id][game.tech[id]];
   log(name+' geleerd.',info+' +12 aanzien.','book');
  }
  game[k]=null;
@@ -123,7 +136,7 @@ function offer(id,kind,qty){
  let value=qty*m*(kind==='sell'?20*(has(1,4)?1.25:1):kind==='buy'?20:30)*market()*(has(2,4)?1.2:1);
  return {c,index:kind==='sell'?4:receive,value};
 }
-function depart(id,kind,qty){
+function depart(id,kind,qty){if(!has(0,1))return;
  let {c}=offer(id,kind,qty);if(game.trip||done()||!afford(c)||neighbors[id][3]&&!has(0,2))return;
  pay(c);let total=tripTime(id);game.trip={id,kind,qty,total,left:total};
  log('Karavaan naar '+neighbors[id][0]+'.','De lading is onderweg. De beloning wordt bij aankomst berekend.','trade');
@@ -135,6 +148,7 @@ function arrival(){
  game.trip=null;
 }
 const effects={collapse:'Handel −20%',chill:'Voedsel −25%',flood:'Reistijd ×2',salt:'Voedselopslag +25%',frost:'Steen −50%'};
+const esc=String;
 const active=()=>Object.entries(game.buff).filter(([,n])=>n>0).map(([k,n])=>esc(effects[k])+' · '+n+' b.').join(' • ');
 function buff(key,n){game.buff[key]=n;return effects[key]+' voor '+n+' beurten.'}
 function gift(...pairs){
@@ -189,10 +203,9 @@ function tick(){
  progress('study');progress('build');
  for(let k of Object.keys(game.buff))if(--game.buff[k]<=0)delete game.buff[k];
  add(3,0);
- if(game.turn>=game.eventAt){trigger(Math.floor(Math.random()*events.length));game.eventAt=game.turn+delay()}
+ if(!game.camp&&game.turn>=game.eventAt){trigger(Math.floor(Math.random()*events.length));game.eventAt=game.turn+delay()}
  if(done())log('Het tijdperk eindigt in 900 v.Chr.',`${game.name} vergaart ${fmt(game.stock[6])} aanzien. ${game.level[6]?'De steencirkel blijft achter als erfenis van je stam.':'Het heiligdom bleef onvoltooid.'}`,'flag');
 }
-
 
 // Een room is één gezamenlijke ronde. De server verwerkt alleen opdrachten.
 function requireGame(ok,message){if(!ok)throw new Error(message)}
@@ -221,6 +234,7 @@ function resolveWorld(world,user,a,now){
  if(!['join','sync'].includes(a.op)){
   requireGame(!done(),'De ronde is voorbij.');
   requireGame(player.seq===a.seq,'Bijgewerkt op een ander scherm. Controleer je dorp.');
+  if((game.camp||!has(0,1))&&!['name','learn','make'].includes(a.op))throw Error('Voltooi de eerste stappen.');
   const i=a.i;
   const index=max=>requireGame(Number.isInteger(i)&&i>=0&&i<max,'Onbekende keuze.');
   switch(a.op){
@@ -241,21 +255,11 @@ function resolveWorld(world,user,a,now){
     requireGame(game.stock[5]<100&&afford([0,0,0,30,5]),'Geen feest mogelijk.');
     pay([0,0,0,30,5]);add(5,10);log('Een feest voor de stam.','+10 moraal.','people');break;
    case 'name':game.name=nameOf(a.name);log('Je dorp heet nu '+game.name+'.','De raad legt de naam vast.','flag');break;
-   case 'gift':{
-    index(players.length);
-    const r=a.resource,dest=players[i].state;
-    requireGame(i!==me&&Number.isInteger(r)&&r>=0&&r<5&&game.stock[r]>=25,'Onvoldoende voorraad of ongeldige ontvanger.');
-    if(r===3)requireGame(dest.stock[3]+25<=(320+dest.level[1]*250)*(dest.buff.salt?1.25:1),'De graanschuur van dit dorp is vol.');
-    add(r,-25);dest.stock[r]+=25;
-    log('Gift aan '+dest.name,'25 '+names[r].toLowerCase()+' verzonden.','trade');
-    dest.log.unshift({turn,title:'Gift van '+game.name,detail:'25 '+names[r].toLowerCase()+' ontvangen.',icon:'trade'});
-    dest.log.length=Math.min(300,dest.log.length);break;
-   }
    default:throw Error('Onbekende opdracht.');
   }
   game.log.length=Math.min(300,game.log.length);player.seq++;changed=true;
  }
- return {changed,result:{state:game,me,seq:player.seq,now,roster:players.map(({state:s},id)=>({id,name:s.name,fame:s.stock[6],pop:s.pop,temple:s.level[6]}))}};
+ return {changed,result:{state:game,me,seq:player.seq,now,roster:players.map(({state:s},id)=>({id,name:s.name,fame:s.stock[6],pop:s.pop,temple:s.level[6],phase:phase(s),tech:s.tech,level:s.level}))}};
 }
 const headers={'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Content-Type':'application/json'};
 const reply=(body,status=200)=>new Response(JSON.stringify(body),{headers,status});
