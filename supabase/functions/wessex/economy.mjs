@@ -58,6 +58,10 @@ export function quote(w,s,kind,id) {
   if (!entry || (learn && s.learned.includes(id))) return null;
   let lock='';
   if (learn && entry.era>age(s.turn)) lock='Tijdperk '+(entry.era+1);
+  if (learn) {
+    const missing=entry.requires.filter(key=>!s.learned.includes(key));
+    if (missing.length) lock='Eerst '+missing.map(key=>studies[key].name).join(' en ');
+  }
   if (!learn && !s.learned.includes(b.study)) lock=studies[b.study].name;
   if (!learn && id===15 && !s.level[11]) lock='Eerst een kapel';
   if (!learn && id===17 && !s.level[15]) lock='Eerst een kerk';

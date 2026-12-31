@@ -10,6 +10,7 @@ const ended=()=>!!world.end;
 const localKey='wessex-1300-v2';
 
 function local(reset=false,seal=0) {
+  page='map';
   solo=true;
   me=0;
   let save;
@@ -79,6 +80,7 @@ async function enter(op) {
   localStorage.setItem('wx:'+room,key);
   localStorage.setItem('wx:last',room);
   closeView();
+  page='map';
   apply(data);
   locate();
   if (op!=='resume') show('codes');
@@ -121,11 +123,20 @@ function suggest() {
     if (studies[tech].era>age(game.turn) && !game.learned.includes(tech)) continue;
     const learn=!game.learned.includes(tech);
     const act={op:learn?'learn':'build',id:learn?tech:id};
+    if (learn) {
+      const first=nextRequirement(tech);
+      if (first!==tech && quote(world,game,'learn',first)?.ready) return {op:'learn',id:first};
+    }
     if (quote(world,game,act.op,act.id)?.ready) return act;
     if ([8,13,12,16].includes(id)) break;
   }
   if (game.level[10] && game.stock[10]>100 && game.stock[13]<2000) return {op:'sell',give:10,amount:50};
   return {op:'collect'};
+}
+
+function nextRequirement(id) {
+  const prior=studies[id].requires.find(key=>!game.learned.includes(key));
+  return prior===undefined?id:nextRequirement(prior);
 }
 
 function simulateDay() {

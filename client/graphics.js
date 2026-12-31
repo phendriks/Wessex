@@ -121,7 +121,7 @@ function mapDraw(){
    s.level.forEach((v,i)=>{
     if(!v)return;
     let [a,b]=plots[i];
-    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'atlas':'friends'}" title="${benefit(i,v)} · niv. ${v}" style="${where(x+a,y+b)};--size:${20*scale}px">${outpost([2,3,5,0,1,0,4,7,8,5,11,9,8,4,0,9,0,6][i])}${mine&&v>1?'<sup>'+v+'</sup>':''}</button>`
+    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'atlas':'friends'}" title="${benefit(i,v)} · niv. ${v}" style="${where(x+a,y+b)};--size:${20*scale}px">${buildingArt(i)}${mine&&v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
    })
   }
   pins+=ornaments(s,x,y,mine);
@@ -157,16 +157,16 @@ $('map').onpointerdown=e=>{skipClick=false;if(e.button===0)pan=[e.clientX,e.clie
 window.addEventListener('pointermove',e=>{if(!pan)return;let x=e.clientX-pan[0],y=e.clientY-pan[1];if(Math.abs(x)+Math.abs(y)>5)skipClick=true;if(skipClick){dx=pan[2]+x;dy=pan[3]+y;position()}});
 for(let k of ['pointerup','pointercancel','blur'])window.addEventListener(k,()=>{pan=null});
 $('map').onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12)};
-window.addEventListener('resize',()=>{mapDraw();if(scale>.6)locate()});
+window.addEventListener('resize',()=>{if(page!=='map')return;mapDraw();if(scale>.6)locate()});
 const info=document.createElement('div');
 info.id='mapInfo';info.hidden=true;document.body.appendChild(info);
 function describe(e){
- const target=e.target.closest('#legend button[title],#pins button[title],#stock button[title]');
- if(!target||pan||e.pointerType==='touch'){info.hidden=true;return}
- info.textContent=target.title;info.hidden=false;
+ const target=e.target.closest('#legend button[title],#pins button[title],[data-tip]');
+ if(!target||pan||e.pointerType==='touch'||$('panel').open){info.hidden=true;return}
+ info.textContent=target.dataset.tip||target.title;info.hidden=false;
  const box=target.getBoundingClientRect();
  info.style.left=clamp(box.x+(box.width-info.offsetWidth)/2,8,innerWidth-info.offsetWidth-8)+'px';
- info.style.top=(box.bottom+info.offsetHeight+12<innerHeight?box.bottom+8:box.top-info.offsetHeight-8)+'px'
+ info.style.top=(box.bottom+info.offsetHeight+12<innerHeight?box.bottom+8:Math.max(4,box.top-info.offsetHeight-8))+'px'
 }
 for(let event of ['pointerover','focusin'])document.addEventListener(event,describe);
 for(let event of ['pointerout','focusout','pointerdown','wheel','click'])document.addEventListener(event,()=>info.hidden=true);

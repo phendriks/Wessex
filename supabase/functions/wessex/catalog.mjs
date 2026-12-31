@@ -26,6 +26,10 @@ export const age = turn => Number(turn >= 48) + Number(turn >= 100) + Number(tur
 export const year = turn => 1050 + turn * 1.25;
 
 // Cost maps use the indices of goods. Research opens one or more building lines.
+// Direct prerequisites by stable study id. A seal can grant a study at founding.
+const prerequisites = [
+  [], [], [], [1], [2], [1], [5], [1], [3], [6], [4,6], [4], [7,9], [9,10], [11], [13,14]
+];
 export const studies = [
   ['Start',{}],
   ['Landbouw',{0:30,1:20}],
@@ -43,7 +47,7 @@ export const studies = [
   ['Kerkbouw',{9:300,12:80,11:40,13:50}],
   ['Leenstelsel',{9:400,12:150,11:80,13:150}],
   ['Meesterbouwkunst',{9:800,12:300,11:200,13:500}]
-].map(([name,cost],i)=>({name,cost,era:i<5?0:i<10?1:i<14?2:3}));
+].map(([name,cost],i)=>({name,cost,requires:prerequisites[i],era:i<5?0:i<10?1:i<14?2:3}));
 
 function line(name,study,levels) {
   return { name, study, levels: levels.map(([label,cost,value])=>({label,cost,value})) };

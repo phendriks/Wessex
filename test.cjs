@@ -42,6 +42,16 @@ async function test() {
   join(w,'A',0,0);
   join(w,'B',1,0);
   const [x,y]=w.players.map(p=>p.s);
+  const {quote,invest}=require('./supabase/functions/wessex/economy.mjs');
+  const learner=structuredClone(y);
+  learner.turn=152;
+  learner.stock.fill(5000);
+  assert(!invest(w,learner,'learn',6));
+  assert(!invest(w,learner,'learn',15));
+  for (const id of [1,5,6,9,2,4,10,13]) assert(invest(w,learner,'learn',id));
+  assert.match(quote(w,learner,'learn',15).lock,/Leenstelsel/);
+  for (const id of [11,14,15]) assert(invest(w,learner,'learn',id));
+  assert.throws(()=>play(w,0,{op:'sell',give:2,amount:1},0));
   x.level[10]=y.level[10]=1;
   x.stock[11]=40;
   y.stock[10]=60;
