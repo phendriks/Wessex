@@ -11,15 +11,6 @@ const choices=(labels,key)=>'<div class="tabs">'+labels.map((v,i)=>btn(key+':'+i
 const thumb=id=>id?`<span class="relic" style="background-position:${(id-1)%10/9*100}% ${Math.floor((id-1)/10)/9*100}%" title="${esc(relics[id-1])}"></span>`:'';
 const namesPopulation=['Boeren','Burgers','Monniken','Nonnen'];
 
-function ornaments(s,x,y,mine) {
-  if (scale<0.72) return '';
-  const offsets=[[-73,-62],[76,-53],[81,53],[-80,46],[22,-23]];
-  return [...(s.slots||[0,0,0,0]),world.heritage].map((id,i)=>{
-    const [u,v]=offsets[i];
-    return id?`<button class="sat" data-do="relics" style="${where(x+u,y+v)};--size:${24*scale}px" title="${esc(relics[id-1])}">${thumb(id)}</button>`:'';
-  }).join('');
-}
-
 function benefit(i,n) {
   const b=buildings[i], entry=b.levels[n-1]||b.levels[0], v=entry.value;
   const benefits=[
@@ -55,39 +46,48 @@ function rewards() {
     ${free?buildings.map((b,i)=>game.level[i]&&quote(world,game,'build',i)?.lock===''?button('free:'+i,benefit(i,game.level[i]+1),ended()):'').join(''):''}</section>${button('relics','Verzamelingen')}`;
 }
 
-// A preview never changes ownership, placements, discovery odds or account XP.
-let previewItem=0;
-function unveil() {
-  const options=relics.map((_,i)=>i+1).filter(id=>id!==previewItem&&!game.finds.includes(id)&&!session.items.includes(id));
-  previewItem=options[Math.floor(Math.random()*options.length)]||previewItem;
-  show('relics',sub);
-  $('content').querySelector('.sample')?.scrollIntoView({block:'nearest'});
-}
 function neighbours(id) {
   const adjacent=[id-10,id+10];
   if ((id-1)%10!==0) adjacent.push(id-1);
   if (id%10!==0) adjacent.push(id+1);
   return adjacent.filter(n=>n>0&&n<=relics.length);
 }
+
 function collectibles() {
-  const owned=new Set([...game.finds,...session.items]);
-  const sample=owned.has(previewItem)?0:previewItem;
-  const known=new Set([...owned,...(sample?[sample]:[])].flatMap(neighbours));
+  const pending=pendingMoments(game);
+  const own=new Set(game.finds);
+  const owned=new Set([...own,...session.items]);
+  const known=new Set([...owned].flatMap(neighbours));
   const cells=relics.map((name,i)=>{
     const id=i+1;
-    if (owned.has(id)) return btn('place:'+id,thumb(id)+'<b>✓</b>','owned',false,esc(name)+' plaatsen');
-    if (id===sample || known.has(id)) {
-      return `<span class="${id===sample?'sample':'nearby'}" tabindex="0" title="${esc(name)}" aria-label="${esc(name)}">${thumb(id)}</span>`;
+    if (owned.has(id)||known.has(id)) {
+      const cls=own.has(id)?'owned':owned.has(id)?'archive':'nearby';
+      return `<span class="${cls}" tabindex="0" title="${esc(name)}" aria-label="${esc(name)}">${thumb(id)}${own.has(id)?'<b>✓</b>':''}</span>`;
     }
     return `<span class="unknown" aria-label="Onbekend voorwerp ${id}">?</span>`;
   }).join('');
-  return `<div class="spread"><b>${owned.size} van ${relics.length} gevonden</b>${button('unveil',sample?'Ander voorbeeld':'Onthul een voorwerp',owned.size===relics.length)}</div>
-    <p>${sample?'<b>Voorbeeld · '+esc(relics[sample-1])+'</b>. De grijze buren zijn nog niet gevonden.':'Onthul één voorbeeld in kleur en de aangrenzende voorwerpen in grijs.'} Alleen vondsten met een vinkje kun je plaatsen.</p>
+  const canReveal=pending.length>0 && !ended() && game.turn<rules.turns && own.size<relics.length;
+  const last=game.displays.at(-1);
+  const progress=milestones.map(m=>`<li>${game.moments[m.key]===undefined?m.need:
+    game.moments[m.key]===0?m.title+' · klaar':m.title+' · '+esc(relics[game.moments[m.key]-1])}</li>`).join('');
+  return `<div class="spread"><b>${owned.size} van ${relics.length} gevonden</b>${btn('unveil','Onthul voorwerp'+(canReveal?' ('+pending.length+')':''),'primary',!canReveal)}</div>
+    <p>${canReveal?pending[0].title:ended()?'Spel afgelopen':pending.length||milestones.every(m=>game.moments[m.key])?'Alle bijzondere momenten zijn voorbij.':'Wacht op een bijzonder moment in je dorp.'}</p>
+    <details><summary>Bijzondere momenten · ${Object.keys(game.moments).length}/${milestones.length}</summary><ul>${progress}</ul></details>
+    <p>Elk nieuw voorwerp krijgt een vaste plek in Dorp en geeft 1 aanzien. Grijze buren zijn nog niet gevonden.</p>
+    ${last?button('village','Bekijk '+esc(relics[last.id-1])+' in Dorp'):''}
     <div class="collection">${cells}</div>
-    <p>Kans per gespeelde beurt of hofgeschenk · 1 op 999.999. ${solo?'Vondsten blijven in deze simulatie.':session.linked?'Dit dorp is gekoppeld.':'Koppel je e-mailadres voor blijvend bezit in andere werelden.'}</p>
-    ${!solo?button('account','Mijn collectie'):''}
-    ${choices(['NW','NO','ZO','ZW',...(me===0?['Werelderfgoed']:[])],'relics')}
-    ${button('place:0','Vak leegmaken')}`;
+    <p>✓ In dit dorp · Extra vondstkans per gespeelde beurt of hofgeschenk · 1 op 999.999. ${solo?'Vondsten blijven in deze simulatie.':session.linked?'Dit dorp is gekoppeld.':'Koppel je account om je verzameling te bewaren.'}</p>
+    ${!solo?button('account','Mijn collectie'):''}`;
+}
+
+// Reserved spaces between buildings. The server selects a free spot once.
+const displaySites=[[9,17],[29,10],[50,32],[91,14],[32,58],[59,88],[66,57],[9,70],[80,40],[93,66]];
+function villageFinds() {
+  return game.displays.map(({id,spot,source})=>{
+    const [x,y]=displaySites[spot]||[5+((spot-10)%18)*5.25,94-Math.floor((spot-10)/18)*3];
+    const label=relics[id-1]+(source==='legacy'?'':' · +1 aanzien');
+    return `<button data-do="relics" class="keepsake" style="left:${x}%;top:${y}%" ${tip(label)}>${thumb(id)}</button>`;
+  }).join('');
 }
 
 function friends() {

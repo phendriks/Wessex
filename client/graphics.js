@@ -86,14 +86,6 @@ let width,height,ox,oy;
 const camps=['Caerwyn','Brynford','Durnov','Calleva','Ebor','Marsham','Tamar','Sarum','Ander','Wylia','Brig','Duro','Kern','Wen','Badu','Tern','Neth','Hengist','Calne'];
 function point(x,y){return [scale*x,scale*y]}
 function where(x,y){return 'left:'+x*scale+'px;top:'+y*scale+'px'}
-function clearing(id,x,y,r){
- let rng=stream(1979+id*1357),w=rng()*6,q=rng()*6;
- let rim=Array.from({length:96},(_,i)=>{
-  let a=i*Math.PI/48,d=r*(1+.07*Math.sin(a*4+w)+.04*Math.sin(a*9+q)+.045*(rng()-.5));
-  return [(x+Math.cos(a)*d).toFixed(1),(y+Math.sin(a)*d*.91).toFixed(1)].join(',')
- });
- return '<path d="M'+rim.join('L')+'Z" fill="black"/>'
-}
 // Fixed offsets per slot and building type keep existing buildings in place.
 function district(id){
  const rng=stream(164+id*9581),plots=[];
@@ -110,11 +102,12 @@ function mapDraw(){
   const n=Math.min(5,Math.floor(game.turn*(.65+(i%6)/10)/21));
   return {id:i+1,name,phase:n,level:buildings.map((b,k)=>k!==6&&n>1&&(k*5+i)%13<n*2?1:0)}
  })]:roster;
- let holes='',pins='';
+ const regions=[];
+ let pins='';
  for(const s of all){
   let [x,y]=slots[s.id],mine=s.id===me,n=s.phase??phase(s);
   let r=mine?115+n*3:77+n*4;
-  holes+=clearing(s.id,x,y,r);
+  regions.push(boundary(s.id,x,y,r));
   const title=esc(s.name)+' · '+stages[n]+(s.pop?' · '+s.pop+' bewoners':'');
   pins+=`<button class="pin ${mine?'mine':'small'}" data-do="${mine?'village':solo?'atlas':'friends'}" style="${where(x,y)};--size:${Math.max(scale<.4?18:22,(mine?36:29)*scale)}px" title="${title}" aria-label="${title}">${town(n,s.id)}<span class="label"><strong>${esc(s.name)}</strong>${mine?'<small>'+game.pop+'</small>':''}</span></button>`;
   if(scale>=.72){
@@ -125,7 +118,6 @@ function mapDraw(){
     pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'atlas':'friends'}" title="${benefit(i,v)} · niv. ${v}" style="${where(x+a,y+b)};--size:${20*scale}px">${buildingArt(i)}${mine&&v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
    })
   }
-  pins+=ornaments(s,x,y,mine);
   if(mine&&scale>=.72)[[-94,-22],[96,12],[39,-86],[-47,82]].forEach(([a,b],i)=>{
     const id=[0,1,6,2][i];if(!s.level[id])return;
     pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="detail:${id}" title="${benefit(id,s.level[id])}">${art(i+2)}</button>`
@@ -134,8 +126,7 @@ function mapDraw(){
  $('pins').classList.toggle('distant',scale<.76);
  $('pins').classList.toggle('tiny',scale<.4);
  $('pins').innerHTML=pins;
- $('fog').setAttribute('viewBox','0 0 '+plane.join(' '));
- $('fog').innerHTML=`<defs><filter id="soft"><feGaussianBlur stdDeviation="3"/></filter><mask id="holes"><rect width="100%" height="100%" fill="white"/><g filter="url(#soft)">${holes}</g></mask></defs><rect width="100%" height="100%" mask="url(#holes)" fill="#f7f6ef"/>`;
+ drawBorders(regions);
  position()
 }
 function position(){

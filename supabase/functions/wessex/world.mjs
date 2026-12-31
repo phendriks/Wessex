@@ -1,5 +1,6 @@
 import { rules, goods, seals, age } from './catalog.mjs';
-import { harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
+import { migrateFinds, markMoments, unveil, rollFind } from './moments.mjs';
+import { exchangeYield, harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
 
 export function check(ok,message='Ongeldige keuze.') {
   if (!ok) throw new Error(message);
@@ -54,6 +55,7 @@ function finish(w) {
 export function migrateTurns(w) {
   let changed=false;
   for (const {s} of w.players) {
+    if (migrateFinds(s)) changed=true;
     if (s.open!==undefined) continue;
     s.open=false;
     s.used=0;
@@ -68,6 +70,7 @@ export function beginTurn(w,s,now,automatic=false) {
   s.open=true;
   s.used=0;
   harvest(w,s,automatic);
+  markMoments(s);
   finish(w);
   return true;
 }
@@ -75,6 +78,7 @@ export function beginTurn(w,s,now,automatic=false) {
 function completeTurn(w,s,automatic) {
   if (automatic) {
     if (actionsLeft(s)>0) steward(w,s);
+    markMoments(s);
     s.automatic++;
   }
   s.turn++;
@@ -100,13 +104,6 @@ export function catchUp(w,now) {
   return changed;
 }
 
-export function rollFind(s,rng) {
-  if (rng()>=1/rules.odds) return;
-  const id=1+Math.floor(rng()*99);
-  if (!s.finds.includes(id)) s.finds.push(id);
-  record(s,'Zeldzame vondst #'+id+' · plaats deze bij Verzamelingen.');
-}
-
 function market(w,me,s,a) {
   check(s.level[10],'Bouw eerst een handelspost.');
   if (a.op==='accept') {
@@ -128,7 +125,15 @@ function market(w,me,s,a) {
     return;
   }
   check(integer(a.give,13) && integer(a.amount-1,100000) && s.stock[a.give]>=a.amount,'Controleer je voorraad.');
-  if (a.op==='sell') {
+  if (a.op==='exchange') {
+    check(integer(a.want,13) && a.give!==a.want,'Kies twee verschillende grondstoffen.');
+    const received=exchangeYield(w,s,a.give,a.want,a.amount);
+    check(received>0,'Bied meer aan voor minstens één stuk.');
+    check(a.expected===received,'De koers is gewijzigd. Ververs en controleer de ruil.');
+    s.stock[a.give]-=a.amount;
+    s.stock[a.want]+=received;
+    record(s,'Geruild bij de handelspost · '+a.amount+' '+goods[a.give]+' voor '+received+' '+goods[a.want]);
+  } else if (a.op==='sell') {
     s.stock[a.give]-=a.amount;
     s.stock[13]+=price(w,s,a.give)*a.amount;
     s.trades++;
@@ -136,26 +141,21 @@ function market(w,me,s,a) {
   } else {
     check(integer(a.want,13) && a.want!==a.give && integer(a.ask-1,100000));
     w.offers=w.offers.filter(o=>o.from!==me);
-    w.offers.push({from:me,id:rules.turns+s.turn*rules.actions+s.used,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
+    w.offers.push({from:me,id:1000+s.turn*rules.actions+s.used,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
     record(s,'Ruil aangeboden op de vriendenmarkt.');
   }
 }
 
 // Mutate a private snapshot. The caller commits only on success.
-export function play(w,me,a,now,rng=Math.random,collection=[]) {
+export function play(w,me,a,now,rng=Math.random) {
   const player=w.players[me],s=player.s;
   const day=dayAt(w,now);
-  if (a.op==='place') {
-    check(integer(a.slot,5) && (a.slot<4 || me===0));
-    check(a.id===0 || s.finds.includes(a.id) || collection.includes(a.id));
-    if (a.slot===4) w.heritage=a.id;
-    else {
-      s.slots=s.slots.map(x=>x===a.id?0:x);
-      s.slots[a.slot]=a.id;
-    }
+  check(!w.end && s.turn<rules.turns,'Het tijdperk is afgelopen.');
+  if (a.op==='unveil') {
+    unveil(w,s,rng);
+    finish(w);
     return;
   }
-  check(!w.end && s.turn<rules.turns,'Het tijdperk is afgelopen.');
   if (['favor','gift','free'].includes(a.op)) {
     const extra=a.op==='free' && s.coupons>0 && (age(turnNumber(s))<2 || s.days.free===day);
     check(extra || s.days[a.op]!==day,'Deze beloning is al opgehaald.');
@@ -174,7 +174,9 @@ export function play(w,me,a,now,rng=Math.random,collection=[]) {
     }
     if (extra) s.coupons--;
     else s.days[a.op]=day;
-    rollFind(s,rng);
+    markMoments(s);
+    rollFind(w,s,rng);
+    finish(w);
     return;
   }
   check(available(w,s,now)>0,'Nog geen nieuwe beurt. Je dorp spaart er acht.');
@@ -182,7 +184,7 @@ export function play(w,me,a,now,rng=Math.random,collection=[]) {
   if (w.end) return;
   // Older clients call the end-turn operation "collect".
   if (['next','collect','pass'].includes(a.op)) {
-    if (a.op!=='pass') rollFind(s,rng);
+    if (a.op!=='pass') rollFind(w,s,rng);
     completeTurn(w,s,a.op==='pass');
     beginTurn(w,s,now);
     return;
@@ -203,10 +205,11 @@ export function play(w,me,a,now,rng=Math.random,collection=[]) {
       record(s,'Bedevaart naar '+host.name+' · +10% productie voor twee beurten');
       break;
     }
-    case 'sell': case 'offer': case 'accept': market(w,me,s,a); break;
+    case 'exchange': case 'sell': case 'offer': case 'accept': market(w,me,s,a); break;
     default: throw new Error('Onbekende spelactie.');
   }
   s.used++;
+  markMoments(s);
   if (a.op==='visit') s.blessing=2;
   finish(w);
 }

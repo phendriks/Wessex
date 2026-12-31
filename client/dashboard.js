@@ -144,9 +144,10 @@ function drawPage() {
     return;
   }
   const screen=$('screen'), scroll=screen.scrollTop, sideways=$('branches')?.scrollLeft||0;
-  const draft=page==='trade'&&$('give')?tradeDraft():null;
+  const draft=page==='trade'&&$('give')&&screen.dataset.room===(solo?'solo':session.room)?tradeDraft():null;
+  screen.dataset.room=solo?'solo':session.room;
   const active=document.activeElement?.id;
-  screen.innerHTML=`<div class="pageHead"><h1>${titles[page]}</h1><span>${esc(game.name)} · ${stages[phase(game)]}</span></div>`+
+  screen.innerHTML=`<div class="pageHead"><h1>${icon(page,21)} ${titles[page]}</h1><span>${esc(game.name)} · ${stages[phase(game)]}</span></div>`+
     ({village:settlement,book:knowledge,trade:marketView,log:chronicle})[page]();
   if (page==='trade') {
     if (draft) for (const [k,v] of Object.entries(draft)) $(k).value=v;

@@ -9,7 +9,8 @@ function paint() {
     (solo?btn('auto',auto?'Pauzeren':icon('next',16)+' Simuleren','go',ended()):
     btn('sync','Verversen','')+btn('pass','Overlaten','go',!game.open||ended()));
   turnBar();
-  $('legend').innerHTML=[['village:1',5,'Voorraad'],['atlas',19,'Gebouwen'],['bonus',13,'Aan het hof'],['relics',11,'Verzamelingen']].map(([k,i,label])=>btn(k,glyph(i)+label,'')).join('');
+  $('legend').innerHTML=[['village:1','layers','Voorraad'],['atlas','build','Gebouwen'],['bonus','crown','Aan het hof'],['relics','star','Verzamelingen']]
+    .map(([k,symbol,label])=>btn(k,icon(symbol,17)+label,'')).join('');
   drawPage();
   clock();
 }
@@ -30,9 +31,10 @@ function show(k,i=0,keep=false) {
     online:lobbyView,codes:codeView,settings:settingsView,account:profileView,
     friends,relics:collectibles,
     atlas:()=>buildings.map((b,id)=>'<section><h3>'+b.name+'</h3>'+b.levels.map((v,n)=>'<p>'+benefit(id,n+1)+' · '+listCost(v.cost)+'</p>').join('')+'</section>').join(''),
-    help:()=>'<h3>1050 – 1300 · Wessex</h3><p>Bereik als eerste 100 aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na 200 beurten wint de hoogste score.</p><p>Online krijg je direct een beurt en elke drie uur een nieuwe. Je spaart er acht. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag twee acties doen, zoals bouwen, onderzoeken, handelen of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. De rentmeester handelt verlopen beurten af en ontvangt bij ongeopende beurten 80% productie.</p><p>Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort. Bekijk je voorraad bovenaan. Sleep en zoom op de kaart.</p>'+button('online','Online spelen')
+    help:()=>'<h3>1050 – 1300 · Wessex</h3><p>Bereik als eerste 100 aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na 200 beurten wint de hoogste score.</p><p>Online krijg je direct een beurt en elke drie uur een nieuwe. Je spaart er acht. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag '+rules.actions+' acties doen, zoals bouwen, onderzoeken, handelen of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. De rentmeester handelt verlopen beurten af en ontvangt bij ongeopende beurten 80% productie.</p><p>Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort. Bekijk je voorraad bovenaan. Sleep en zoom op de kaart.</p>'+button('online','Online spelen')
   };
-  $('heading').innerHTML='<h2>'+titles[k]+'</h2>'+ib('close','close','Sluiten','round');
+  const badge=({research:'book',atlas:'build',detail:'build',friends:'people',bonus:'crown',relics:'star',settings:'settings',help:'help',online:'people'})[k];
+  $('heading').innerHTML='<h2>'+(badge?icon(badge,19)+' ':'')+titles[k]+'</h2>'+ib('close','close','Sluiten','round');
   $('content').innerHTML='<p id="alert" role="status"></p>'+render[k]();
   if (!$('panel').open) $('panel').showModal();
   $('content').scrollTop=scroll;
@@ -72,7 +74,6 @@ async function action(op,id,target) {
     closeView();
     return local(true,seal);
   }
-  if (op==='unveil') return unveil();
   if (op==='ten'||op==='finish') {
     closeView();
     return simulate(op==='ten'?10:200);
@@ -89,9 +90,9 @@ async function action(op,id,target) {
   if (['login','register','signout'].includes(op)) return account(op);
   if (['create','join','resume'].includes(op)) return enter(op);
   const a={op,id};
-  if (op==='place') a.slot=sub;
+  if (op==='exchange') a.expected=Number(target.dataset.expected);
   if (op==='accept') { a.from=id;a.id=Number(target.dataset.offer) }
-  if (op==='offer'||op==='sell') for (const key of ['give','want','amount','ask']) a[key]=Number($(key).value);
+  if (op==='offer'||op==='sell'||op==='exchange') for (const key of ['give','want','amount','ask']) a[key]=Number($(key).value);
   await command(a);
   if (op==='link') { await command({op:'sync'}); show('relics') }
 }
@@ -109,6 +110,7 @@ document.addEventListener('click',async e=>{
 $('panel').addEventListener('cancel',()=>view='');
 document.addEventListener('input',tradeInput);
 local();
+prepareTerrain().catch(()=>notify("Kaart in standaardresolutie."));
 setInterval(clock,30000);
 setInterval(async()=>{
   if (solo || busy || document.hidden || $('panel').open) return;

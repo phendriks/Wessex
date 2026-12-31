@@ -2,13 +2,13 @@
 const fs=require('node:fs');
 process.chdir(__dirname);
 const read=file=>fs.readFileSync(file,'utf8');
-const core=['catalog','economy','world'].map(name=>
+const core=['catalog','economy','moments','world'].map(name=>
   read('supabase/functions/wessex/'+name+'.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')
 );
-const client=['items','graphics','session','views','dashboard','pages','lobby','turnbar','app'].map(name=>read('client/'+name+'.js'));
+const client=['items','cartography','graphics','session','views','dashboard','pages','lobby','turnbar','app'].map(name=>read('client/'+name+'.js'));
 const code=['"use strict";',...core,...client].join('\n');
 new Function(code);
-const css=read('client/paper.css')+read('client/medieval.css')+read('client/layout.css')+read('client/turnbar.css');
+const css=read('client/paper.css')+read('client/medieval.css')+read('client/layout.css')+read('client/turnbar.css')+read('client/moments.css');
 const html=read('client/shell.html').replace('/*STYLE*/',()=>css).replace('/*CODE*/',()=>code)
   .replace(/@([\w-]+\.(?:png|jpg))@/g,(_,name)=>{
     const mime=name.endsWith('.jpg')?'jpeg':'png';

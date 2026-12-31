@@ -23,23 +23,29 @@ function shortcut(action,symbol,label,count) {
 
 function turnBar() {
   const {build,learn,trade,visit,gifts}=opportunities();
+  const waiting=ended()||game.turn>=rules.turns||game.finds.length===99?0:pendingMoments(game).length;
   const next=suggest();
   const construction=next.op==='build'?next.id:build[0];
   const research=next.op==='learn'?next.id:learn[0];
   const toBuild='detail:'+construction, toLearn='study:'+research;
   const links=[shortcut('bonus','crown','Aan het hof'+(gifts?' · '+gifts+' beschikbaar':''),gifts)];
+  if (waiting) links.push(shortcut('relics','star','Onthul een voorwerp',waiting));
   if (build.length) links.push(shortcut(toBuild,'build','Bouwen · '+buildings[construction].name,build.length));
   if (learn.length) links.push(shortcut(toLearn,'book','Onderzoeken · '+studies[research].name,learn.length));
   if (trade) links.push(shortcut('trade','trade','Handel · verkopen of ruilen'));
-  if (visit) links.push(shortcut('village','flag','Bedevaart beschikbaar'));
+  if (visit) links.push(shortcut('village','village','Bedevaart beschikbaar'));
   $('shortcuts').innerHTML=links.join('');
 
   let hint='',link='';
   const active=!ended()&&game.open;
   if (ended()) hint='Eindstand · '+world.end.reason;
+  else if (waiting) {
+    hint='Onthul je voorwerp · '+pendingMoments(game)[0].title;
+    link='relics';
+  }
   else if (!balance()) hint=game.turn>=rules.turns?'Wachten op de andere dorpen':'Je volgende beurt komt vanzelf beschikbaar';
   else if (auto) hint='De simulatie speelt je beurten';
-  else if (!actionsLeft(game)) hint='Beide acties gebruikt';
+  else if (!actionsLeft(game)) hint='Alle acties gebruikt';
   else if (learn.length&&(next.op==='learn'||!build.length)) {
     hint='Onderzoek '+studies[research].name;
     link=toLearn;
@@ -60,7 +66,7 @@ function turnBar() {
   const event=eventAt(world,turnNumber(game));
   const note=game.hungry?'Voedseltekort · −15% productie':event>=0?events[event]:
     active?'Je ontvangt automatisch grondstoffen bij de beurtstart.':'';
-  const empty=!actionsLeft(game)||!(build.length||learn.length||trade||visit||gifts);
+  const empty=!waiting && (!actionsLeft(game)||!(build.length||learn.length||trade||visit||gifts));
   const counter=`<div class="actionCount" aria-label="${actionsLeft(game)} acties over">
     <strong>${actionsLeft(game)}/${rules.actions}</strong> acties over</div>`;
   $('task').innerHTML=`<div class="advice"><small>${ended()?'Spel afgelopen':'Suggestie'}</small>

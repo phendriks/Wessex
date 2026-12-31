@@ -15,9 +15,10 @@
 .actionCount strong{font:700 18px Georgia;color:var(--ink)}
 #task .primary{padding:11px 16px}
 #legend button:last-child{margin-left:0;font-weight:500}
+#task button[data-do=next]:enabled{outline:2px solid #d88a1e;outline-offset:2px}
 @media(prefers-reduced-motion:no-preference){
-  .pulse{animation:invite 3.2s ease-in-out infinite}
-  @keyframes invite{0%,100%{box-shadow:0 0 0 0 #c89b4300}50%{background:#436848;box-shadow:0 0 0 4px #dca44868}}
+  #task button.pulse:enabled{animation:invite .5s ease-in-out infinite alternate}
+  @keyframes invite{from{background:#253e31;color:white}to{background:#ffdc54;color:#2c260f}}
 }
 /* Keep the board clear of the active view. */
 main:not([data-page="map"]) #screen{right:226px;padding-inline:20px}

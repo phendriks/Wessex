@@ -1,0 +1,19 @@
+/* Independent blank paper under the transparent, explored part of the map. */
+#map{background:#f8f2e4 url("@vellum.jpg@") repeat;background-size:420px;background-blend-mode:soft-light}
+#land{background-image:none}
+#land:before{display:block;background:var(--terrain) center/100% 100% no-repeat;clip-path:url(#explored);mix-blend-mode:normal}
+#land:after{display:none}
+#legend button .ico{color:#78502a}
+#heading .ico,.pageHead .ico{vertical-align:-2px}
+#exchange,#offer{grid-column:3/5}
+#ratio{font-weight:600}
+#content .collection .archive{background:#f6eed5;border-color:#c49b58}
+.keepsake{position:absolute;translate:-50% -50%;--size:clamp(23px,min(6cqw,10cqh),56px);line-height:0;filter:drop-shadow(0 1px 2px #fff3cc)}
+.keepsake:hover,.keepsake:focus-visible{scale:1.2;z-index:3}
+.keepsake .relic{--size:inherit}
+#content details ul{padding-left:20px;font-size:13px;line-height:1.6}
+@media(max-width:760px){
+  #exchange,#offer{grid-column:2/4}
+  #shortcuts:after{display:none}
+  #task .suggestion{max-height:3.6em;overflow:auto}
+}

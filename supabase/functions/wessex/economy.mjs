@@ -20,7 +20,7 @@ export function village(w,name,seal,turn) {
   const s = {
     name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:[4,0,0,0], growth:0,
     level:buildings.map(()=>0), learned:[0], favor:0, days:{}, coupons:0,
-    hungry:false, blessing:0, lastVisit:-10, trades:0, log:[], finds:[], slots:[0,0,0,0],
+    hungry:false, blessing:0, lastVisit:-10, trades:0, log:[], finds:[], moments:{}, displays:[], slots:[0,0,0,0],
     automatic:0
   };
   s.level[0]=s.level[1]=1;
@@ -99,6 +99,12 @@ export function price(w,s,i) {
     if (i===(high+5)%13) rate*=0.5;
   }
   return rate*(1+value(s,10)/100)*(s.seal===3?1.2:1)*tax(w)*(eventAt(w,s.turn+1)===1?1.2:1);
+}
+
+// Exchange through the trading post. Deduct 20% and round down to whole goods.
+export function exchangeYield(w,s,give,want,amount) {
+  if (give===want || !Number.isInteger(amount) || amount<1 || amount>100000) return 0;
+  return Math.floor(amount*price(w,s,give)*0.8/price(w,s,want)+1e-8);
 }
 
 export function demand(w,s) {

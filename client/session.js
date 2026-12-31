@@ -19,7 +19,6 @@ function local(reset=false,seal=0) {
   if (!world.players.length) join(world,'Dunmere',seal,0);
   game=world.players[0].s;
   migrateTurns(world);
-  previewItem=0;
   beginTurn(world,game,nowLocal());
   persist();
   session={offers:world.offers,items:[]};
@@ -80,7 +79,6 @@ async function enter(op) {
   const name=$('tribe').value.trim(),seal=Number($('seal').value);
   if (op!=='resume' && !name) throw Error('Vul eerst je dorpsnaam in.');
   const data=await remote({...next,op:op==='resume'?'sync':op,name,seal,mods});
-  previewItem=0;
   credentials=next;
   localStorage.setItem('wx:'+room,key);
   localStorage.setItem('wx:last',room);
@@ -159,6 +157,9 @@ function simulateDay() {
 
 function simulateTurn() {
   simulateDay();
+  while (!world.end && pendingMoments(game).length && game.finds.length<99) {
+    play(world,0,{op:'unveil'},nowLocal());
+  }
   while (!world.end && actionsLeft(game)>0) {
     const next=suggest();
     if (next.op==='next') break;
@@ -176,6 +177,7 @@ function simulate(n) {
 
 async function command(a) {
   const old=game.turn;
+  const previous=game.finds.length;
   if (solo) {
     play(world,0,a,nowLocal()+(['next','pass'].includes(a.op)?rules.interval:0));
     persist();
@@ -183,12 +185,17 @@ async function command(a) {
   } else {
     apply(await remote({...credentials,...a,seq:session.seq,turn:old}));
   }
-  if (ended() && a.op!=='sync' && a.op!=='place') return show('friends');
+  if (ended() && a.op!=='sync') return show('friends');
+  if (a.op==='unveil' && game.finds.length>previous) {
+    navigate('village');
+    notify(relics[game.finds.at(-1)-1]+' · +1 aanzien');
+    return;
+  }
   if (a.op==='next'||a.op==='pass') {
     notify(game.open?'Beurt '+turnNumber(game)+' · Opbrengst automatisch ontvangen.':'Beurt afgerond. De volgende opbrengst komt automatisch.');
     return;
   }
   if (view && a.op!=='sync') show(view,sub,true);
-  if (a.op!=='sync' && game.log[0]?.turn>=old && a.op!=='place') report(game.log[0].message);
+  if (a.op!=='sync' && game.log[0]?.turn>=old) report(game.log[0].message);
 }
 

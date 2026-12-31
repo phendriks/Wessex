@@ -13,7 +13,7 @@ function settlement() {
   return `<div class="villageMap" style="--x:${x/plane[0]*100}%;--y:${y/plane[1]*100}%">
     <svg viewBox="0 0 1000 550" preserveAspectRatio="none" aria-hidden="true">
       <path d="M-20 174 Q210 320 445 281 T1020 230 M205 -20 Q248 200 445 281 T824 580 M460 278 Q382 332 237 570 M470 275 Q623 195 782 -25" fill="none" stroke="#fff1cd" stroke-width="8" opacity=".8"/>
-    </svg>${plots}</div>
+    </svg>${plots}${villageFinds()}</div>
     <div class="villageStats"><strong>${game.pop} inwoners</strong><span>${demand(world,game)} voedsel per beurt</span>
       <span>${game.hungry?'Voedseltekort · −15% productie':game.stock[2]&&game.stock[4]?'Gevarieerd eten · +25% groei':'Graan en wild versnellen groei'}</span>
       <span>Gunst +${fmt(game.favor/10)}%</span></div>
@@ -79,8 +79,12 @@ function tradeInput(e) {
   }
   const ask=Number($('ask').value);
   const valid=Number.isInteger(amount)&&amount>0&&amount<=100000&&amount<=game.stock[give];
+  const received=exchangeYield(world,game,give,want,amount);
   $('revenue').textContent=`Voorraad ${fmt(game.stock[give])} ${goods[give]} · Verkoopwaarde ${fmt(rate*amount)} rijkdom`;
-  $('ratio').textContent=give===want?'Kies twee verschillende goederen.':`Richtprijs · ${fmt(Math.max(1,1/ratio))} ${goods[give]} voor ${fmt(Math.max(1,ratio))} ${goods[want]}`;
+  $('ratio').textContent=give===want?'Kies twee verschillende grondstoffen.':!received?'Bied meer aan voor minstens één stuk.':
+    `Je ontvangt ${received} ${goods[want]} · 20% handelskosten, naar beneden afgerond.`;
+  $('exchange').dataset.expected=received;
+  $('exchange').disabled=unavailable()||!valid||!received;
   $('sell').disabled=unavailable()||!valid;
   $('offer').disabled=solo||unavailable()||!valid||give===want||!Number.isInteger(ask)||ask<1||ask>100000;
 }
@@ -88,13 +92,18 @@ function marketView() {
   const partners=roster.filter(r=>!solo&&r.id!==me&&r.level[10]);
   const pick=(key,n)=>`<select aria-label="${key==='give'?'Aanbieden':'Ontvangen'}" id="${key}">${options(goods.slice(0,13),n)}</select>`;
   const number=key=>`<input aria-label="${key==='amount'?'Aantal aanbieden':'Aantal ontvangen'}" type="number" min="1" max="100000" id="${key}" value="10">`;
-  return `<section class="exchange"><h2>Handelspost · ${roman[game.level[10]]}</h2>
-    <p>${solo?'In de simulatie kun je goederen verkopen. Ruilen met andere dorpen kan online.':partners.length?'Handelspartners · '+partners.map(r=>esc(r.name)).join(', '):'Er zijn nog geen andere dorpen met een handelspost.'}</p>
+  return `<section class="exchange"><h2>${icon('trade',18)} Handelspost · ${roman[game.level[10]]}</h2>
+    <p>Verkoop voor rijkdom of ruil direct met de handelspost. Beide kosten 1 actie.</p>
     <div class="offerRow"><b>Ik bied</b>${pick('give',0)}${number('amount')}<button id="sell" data-do="sell" class="secondary">Verkopen</button></div>
     <p id="revenue"></p>
-    <div class="offerRow"><b>Ik vraag</b>${pick('want',1)}${number('ask')}<button id="offer" class="primary" data-do="offer">Aanbieden</button></div>
-    <p id="ratio"></p><small>Pas het gevraagde aantal naar wens aan. Een nieuw aanbod vervangt je vorige. Verkopen, aanbieden of accepteren kost 1 actie.</small></section>
-    <section class="exchange"><h2>Aanbiedingen</h2>
+    <div class="offerRow"><b>Ik ontvang</b>${pick('want',1)}<button id="exchange" class="primary" data-do="exchange">Direct ruilen</button></div>
+    <p id="ratio" role="status"></p></section>
+    <section class="exchange" ${solo?'hidden':''}><h2>Aanbiedingen</h2>
+    <p>${partners.length?'Handelspartners · '+partners.map(r=>esc(r.name)).join(', '):'Er zijn nog geen andere dorpen met een handelspost.'}</p>
+    <p>Gebruik de twee grondstoffen en je inzet van hierboven. Kies zelf hoeveel je terugvraagt.</p>
+    <div class="offerRow"><b>Ik vraag</b>${number('ask')}<button id="offer" class="secondary" data-do="offer">Aanbieden</button></div>
+    <small>Een nieuw aanbod vervangt je vorige. Aanbieden of accepteren kost 1 actie.</small>
+
     ${session.offers.length?`<table><thead><tr><th>Dorp</th><th>Biedt</th><th>Vraagt</th><th></th></tr></thead><tbody>
     ${session.offers.map(o=>`<tr><td>${esc(roster[o.from].name)}</td><td>${o.amount} ${goods[o.give]}</td><td>${o.ask} ${goods[o.want]}</td>
       <td>${o.from===me?'Jouw aanbod':`<button data-do="accept:${o.from}" data-offer="${o.id}" class="secondary" ${unavailable()||game.stock[o.want]<o.ask?'disabled':''}>Accepteren</button>`}</td></tr>`).join('')}</tbody></table>`:'<p>Er staan nog geen aanbiedingen open.</p>'}

@@ -6,11 +6,11 @@ Kies **Online spelen**, geef je dorp een naam en kies een dorpszegel. Deel de we
 
 ## Een beurt spelen
 
-Je ontvangt je opbrengst automatisch bij de beurtstart. Je kunt maximaal twee acties doen. Bouwen, onderzoeken, handelen en een bedevaart kosten elk één actie. **Volgende beurt** rondt de beurt af, ook als je nog acties over hebt.
+Je ontvangt je opbrengst automatisch bij de beurtstart. Je kunt maximaal drie acties doen. Bouwen, onderzoeken, handelen en een bedevaart kosten elk één actie. **Volgende beurt** rondt de beurt af, ook als je nog acties over hebt.
 
 Online krijg je direct een beurt en daarna elke drie uur een nieuwe. Je kunt er acht sparen. De rentmeester handelt verlopen beurten af. Wie als eerste 100 aanzien haalt, wint. Na 25 dagen wint de hoogste score.
 
-Hofgeschenken zijn gratis. Een voorbeeld in Verzamelingen geeft geen bezit. Echte vondsten kun je bij je dorp plaatsen. Een e-mailadres is optioneel voor een blijvende collectie en kroniekpunten.
+Hofgeschenken zijn gratis. Een bijzonder moment geeft één onthulling bij Verzamelingen. Je vondst krijgt een vaste plek in Dorp en levert 1 aanzien op. Bij de handelspost kun je verkopen, direct ruilen tegen 20% handelskosten of een aanbod aan andere spelers doen. Een e-mailadres is optioneel voor een blijvende collectie en kroniekpunten.
 
 ## Ontwikkelen
 

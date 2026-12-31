@@ -1,8 +1,10 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {handle} = require('./supabase/functions/wessex/service.mjs');
-const {createWorld,join,play,migrateTurns,beginTurn,catchUp,available,rollFind} = require('./supabase/functions/wessex/world.mjs');
+const {createWorld,join,play,migrateTurns,beginTurn,catchUp,available} = require('./supabase/functions/wessex/world.mjs');
 const {rules,buildings} = require('./supabase/functions/wessex/catalog.mjs');
+
+const {rollFind,markMoments,pendingMoments}=require('./supabase/functions/wessex/moments.mjs');
 
 async function test() {
   let saved=null;
@@ -72,9 +74,10 @@ async function test() {
   assert.equal(village.stock[2],grain);
   assert.equal(village.turn,0);
   assert.equal(village.used,2);
+  play(active,0,{op:'learn',id:3},0);
   assert.throws(()=>play(active,0,{op:'build',id:0},0),/acties/);
   play(active,0,{op:'favor'},0);
-  assert.equal(village.used,2);
+  assert.equal(village.used,3);
   play(active,0,{op:'next'},0);
   assert(!village.open);
   assert.equal(village.turn,1);
@@ -115,9 +118,60 @@ async function test() {
   assert.equal(y.stock[11],40);
   assert.equal(x.stock[15],0.15);
   assert.equal(y.stock[13],5);
-  rollFind(x,()=>0);
+  rollFind(w,x,()=>0);
+  assert.equal(x.stock[15],1.15);
+  assert.equal(x.displays[0].source,'rare');
   assert.deepEqual(x.finds,[1]);
   assert.throws(()=>play(w,1,{op:'place',id:1,slot:0},0));
+
+  const round=createWorld(0,0);
+  join(round,'York',0,0);
+  const city=round.players[0].s;
+  const reveal=()=>play(round,0,{op:'unveil'},0,()=>0);
+  assert.throws(reveal,/bijzonder moment/);
+  city.people[1]=1;
+  markMoments(city);
+  reveal();
+  assert.throws(reveal,/bijzonder moment/);
+  assert.equal(city.stock[15],1);
+  assert.equal(city.used,0);
+  city.people=[10,1,1,0];
+  city.level[4]=city.level[16]=2;
+  city.level[15]=1;
+  markMoments(city);
+  assert.equal(pendingMoments(city).length,4);
+  for (let i=0;i<4;i++) reveal();
+  markMoments(city);
+  assert.throws(reveal,/bijzonder moment/);
+  assert.equal(city.stock[15],5);
+  assert.equal(new Set(city.displays.map(d=>d.spot)).size,5);
+  assert.equal(new Set(city.finds).size,5);
+  assert.throws(()=>play(round,0,{op:'place',id:1,slot:0},0));
+  const reload=JSON.parse(JSON.stringify(round));
+  assert.equal(migrateTurns(reload),false);
+  assert.deepEqual(reload.players[0].s.displays,city.displays);
+  delete old.moments;
+  delete old.displays;
+  old.finds=[23,46];
+  old.people[1]=1;
+  assert(migrateTurns(legacy));
+  assert(!migrateTurns(legacy));
+  assert.deepEqual(old.displays.map(d=>d.id),[23,46]);
+  assert.equal(pendingMoments(old).length,1);
+  assert.equal(old.stock[15],0);
+
+  const swap={op:'exchange',give:0,want:1,amount:10,expected:8};
+  assert.throws(()=>play(round,0,swap,0),/handelspost/);
+  city.level[10]=1;
+  const [logs,stone]=city.stock;
+  assert.throws(()=>play(round,0,{...swap,want:0},0),/verschillende/);
+  assert.throws(()=>play(round,0,{...swap,amount:logs+1},0),/voorraad/);
+  assert.throws(()=>play(round,0,{...swap,expected:500},0),/koers/);
+  assert.equal(city.used,0);
+  play(round,0,swap,0);
+  assert.equal(city.stock[0],logs-10);
+  assert.equal(city.stock[1],stone+8);
+  assert.equal(city.used,1);
   assert.equal(buildings.length,18);
   console.log('OK · herstel, gelijktijdige acties, 20 spelers, klok, ruil en collectie');
 }

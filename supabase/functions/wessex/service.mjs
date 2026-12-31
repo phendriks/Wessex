@@ -60,7 +60,7 @@ export async function handle(a,uid,rpc,now=Date.now()) {
         check(uid && !p.uid && !w.players.some(other=>other.uid===uid),'Koppeling niet mogelijk.');
         p.uid=uid;
       } else {
-        play(w,me,a,now,random,uid && p.uid===uid?items:[]);
+        play(w,me,a,now,random);
       }
       p.seq++;
       changed=true;
