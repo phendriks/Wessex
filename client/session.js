@@ -1,0 +1,164 @@
+let solo=true, me=0, game, world, roster=[], session, credentials, auto, busy=false;
+let scale=1, dx=0, dy=0, pan=null, skipClick=false, preview=false;
+let profile={xp:0,items:[]}, auth, view='', sub=0, timer;
+const stages=['Hoeve','Gehucht','Dorp','Marktstad','Burcht','Kathedraalstad'];
+const phase=s=>s.level[17]?5:s.level[16]?4:s.level[10]?3:s.level[6]?2:s.level[2]?1:0;
+const nowLocal=()=>world.start+game.turn*rules.interval;
+const day=()=>solo?dayAt(world,nowLocal()):session.day;
+const balance=()=>solo?1:session.balance;
+const ended=()=>!!world.end;
+const localKey='wessex-1300-v2';
+
+function local(reset=false,seal=0) {
+  solo=true;
+  me=0;
+  let save;
+  try { save=JSON.parse(localStorage.getItem(localKey)) } catch {}
+  world=(!reset && save) || createWorld(0,1150);
+  if (!world.players.length) join(world,'Dunmere',seal,0);
+  game=world.players[0].s;
+  session={offers:world.offers,items:[]};
+  paint();
+  locate();
+}
+
+function persist() {
+  if (solo) localStorage.setItem(localKey,JSON.stringify(world));
+}
+
+function notify(msg) {
+  clearTimeout(timer);
+  $('toast').hidden=false;
+  $('toast').textContent=msg;
+  timer=setTimeout(()=>$('toast').hidden=true,4200);
+}
+
+function report(msg) {
+  if (!$('panel').open) return notify(msg);
+  $('alert').textContent=msg;
+  $('content').scrollTop=0;
+}
+
+async function remote(input) {
+  const headers={'Content-Type':'application/json',apikey:ONLINE.key};
+  const token=auth && (await auth.auth.getSession()).data.session?.access_token;
+  if (token) headers.Authorization='Bearer '+token;
+  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{method:'POST',headers,body:JSON.stringify(input)});
+  const data=await response.json();
+  if (data.error || !response.ok) throw Error(data.error||'De server reageert niet.');
+  return data;
+}
+
+function apply(data) {
+  session=data;
+  world=data.world;
+  me=data.me;
+  roster=data.roster;
+  game=data.state;
+  solo=false;
+  paint();
+}
+
+function makeKey() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(24)),b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+async function enter(op) {
+  const create=op==='create';
+  const room=create?crypto.randomUUID():$('room').value.trim().toLowerCase();
+  const saved=localStorage.getItem('wx:'+room);
+  const key=op==='resume'?($('recovery').value.trim().toLowerCase()||saved):makeKey();
+  if (!key) throw Error('Vul de privécode van dit dorp in.');
+  if (op==='join' && saved) throw Error('Hier staat al een dorp op dit apparaat. Kies Verder spelen.');
+  const mods=[...document.querySelectorAll('[name=mod]:checked')].map(e=>Number(e.value));
+  const next={room,key};
+  const name=$('tribe').value.trim(),seal=Number($('seal').value);
+  if (op!=='resume' && !name) throw Error('Vul eerst je dorpsnaam in.');
+  const data=await remote({...next,op:op==='resume'?'sync':op,name,seal,mods});
+  credentials=next;
+  localStorage.setItem('wx:'+room,key);
+  localStorage.setItem('wx:last',room);
+  closeView();
+  apply(data);
+  locate();
+  if (op!=='resume') show('codes');
+}
+
+async function account(op) {
+  if (!auth) {
+    await new Promise((ok,fail)=>{
+      const tag=document.createElement('script');
+      tag.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
+      tag.onload=ok;
+      tag.onerror=()=>fail(Error('Aanmelden niet beschikbaar.'));
+      document.head.appendChild(tag);
+    });
+    auth=window.supabase.createClient(ONLINE.url,ONLINE.key);
+  }
+  if (op==='signout') {
+    await auth.auth.signOut({scope:'local'});
+    profile={xp:0,items:[]};
+    return show('account');
+  }
+  const input={email:$('email').value.trim(),password:$('password').value};
+  const {data,error}=await (op==='register'?auth.auth.signUp(input):auth.auth.signInWithPassword(input));
+  if (error) throw error;
+  if (!data.session) return report('Bevestig je e-mailadres en meld je opnieuw aan.');
+  profile=await remote({op:'profile'});
+  profile.active=true;
+  if (!solo && session.linked) apply(await remote({...credentials,op:'sync'}));
+  show('account');
+}
+
+function suggest() {
+  // Save construction materials for the foundry and the manor.
+  const plan=[[2,1],[4,1],[0,2],[1,2],[3,2],[6,1],[5,1],
+    [7,1],[8,2],[7,2],[10,1],[9,1],[11,1],[13,1],[12,1],
+    [16,1],[14,1],[15,1],[17,1]];
+  for (const [id,target] of plan) {
+    if (game.level[id]>=target || (id===15 && !game.level[16])) continue;
+    const tech=buildings[id].study;
+    if (studies[tech].era>age(game.turn) && !game.learned.includes(tech)) continue;
+    const learn=!game.learned.includes(tech);
+    const act={op:learn?'learn':'build',id:learn?tech:id};
+    if (quote(world,game,act.op,act.id)?.ready) return act;
+    if ([8,13,12,16].includes(id)) break;
+  }
+  if (game.level[10] && game.stock[10]>100 && game.stock[13]<2000) return {op:'sell',give:10,amount:50};
+  return {op:'collect'};
+}
+
+function simulateDay() {
+  if (game.days.gift!==day()) {
+    play(world,0,{op:'gift'},nowLocal());
+    if (game.favor<cap(world) && game.days.favor!==day()) play(world,0,{op:'favor'},nowLocal());
+  }
+  if (age(game.turn)>=2 && game.days.free!==day()) {
+    const id=[13,8,12,6,7,16,15,11,10,9,2,0,1,3].find(i=>
+      game.level[i] && quote(world,game,'build',i)?.lock==='');
+    if (id!==undefined) play(world,0,{op:'free',id},nowLocal());
+  }
+}
+
+
+function simulate(n) {
+  for (let i=0;i<n && !ended();i++) { simulateDay(); play(world,0,suggest(),nowLocal()) }
+  persist();
+  paint();
+  if (ended()) { pause(); show('friends') }
+}
+
+async function command(a) {
+  const old=game.turn;
+  if (solo) {
+    play(world,0,a,nowLocal());
+    persist();
+    paint();
+  } else {
+    apply(await remote({...credentials,...a,seq:session.seq}));
+  }
+  if (ended() && a.op!=='sync' && a.op!=='place') return show('friends');
+  if (view && a.op!=='sync') show(view,sub,true);
+  if (a.op!=='sync' && game.log[0].turn>=old && a.op!=='place') report(game.log[0].message);
+}
+

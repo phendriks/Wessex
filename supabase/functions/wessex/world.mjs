@@ -1,0 +1,171 @@
+import { rules, goods, seals, age } from './catalog.mjs';
+import { harvest, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
+
+export function check(ok,message='Ongeldige keuze.') {
+  if (!ok) throw new Error(message);
+}
+
+export const integer=(n,max)=>Number.isInteger(n) && n>=0 && n<max;
+export const elapsed=(w,now)=>Math.max(0,Math.floor((now-w.start)/rules.interval));
+export const available=(w,s,now)=>w.end?0:Math.min(rules.bank,Math.min(rules.turns,elapsed(w,now)+1)-s.turn);
+export const dayAt=(w,now)=>Math.floor(elapsed(w,now)/8);
+
+export function createWorld(start,seed,mods=[],unlocked=0) {
+  check(Array.isArray(mods) && mods.length<=3 && new Set(mods).size===mods.length);
+  check(mods.every(i=>integer(i-1,Math.min(10,unlocked))),'Deze wereldregel is nog vergrendeld.');
+  return {start,seed,mods,sprint:false,heritage:0,end:null,players:[],offers:[]};
+}
+
+export function join(w,name,seal,now) {
+  check(!w.end && w.players.length<rules.maxPlayers && elapsed(w,now)<rules.turns,'Deze wereld is vol of afgelopen.');
+  check(integer(seal,seals.length));
+  check(typeof name==='string' && /^[^<>\x00-\x1f]{1,24}$/u.test(name.trim()),'Kies een dorpsnaam van 1 tot 24 tekens.');
+  check(!w.players.some(p=>p.s.name.toLowerCase()===name.trim().toLowerCase()),'Deze naam bestaat al.');
+  const s=village(w,name.trim(),seal,Math.max(0,elapsed(w,now)+1-rules.bank));
+  return w.players.push({s,seq:0})-1;
+}
+
+// A steward may unlock only basic food skills. Never spend rarer materials.
+export function steward(w,s) {
+  for (const [kind,id] of [['learn',1],['build',2],['learn',2],['build',4],['build',0],['build',1],['build',3]]) {
+    if (kind==='build' && s.level[id]>=2) continue;
+    const q=quote(w,s,kind,id);
+    if (!q?.ready || Object.values(q.cost).reduce((a,b)=>a+b,0)>125) continue;
+    if (s.level[2] && s.level[4] && s.turn>35) break;
+    invest(w,s,kind,id);
+    return;
+  }
+}
+
+function finish(w) {
+  if (w.end) return;
+  const winner=w.players.findIndex(p=>p.s.stock[15]>=rules.goal);
+  if (winner!==-1) w.end={winner,reason:'100 aanzien'};
+  else if (w.players.length && w.players.every(p=>p.s.turn>=rules.turns)) {
+    const best=Math.max(...w.players.map(p=>p.s.stock[15]));
+    w.end={winner:w.players.findIndex(p=>p.s.stock[15]===best),reason:'1300 · hoogste aanzien'};
+  }
+}
+
+// Replay expired turns in chronological order across villages, even after long absences.
+export function catchUp(w,now) {
+  const ticks=elapsed(w,now);
+  const target=ticks>=rules.turns?rules.turns:Math.max(0,ticks+1-rules.bank);
+  let changed=false;
+  for (let t=Math.min(...w.players.map(p=>p.s.turn));t<target && !w.end;t++) {
+    for (const {s} of w.players) {
+      if (s.turn!==t) continue;
+      steward(w,s);
+      harvest(w,s,true);
+      changed=true;
+      finish(w);
+      if (w.end) break;
+    }
+  }
+  return changed;
+}
+
+export function rollFind(s,rng) {
+  if (rng()>=1/rules.odds) return;
+  const id=1+Math.floor(rng()*99);
+  if (!s.finds.includes(id)) s.finds.push(id);
+  record(s,'Zeldzame vondst #'+id+' · plaats deze bij Verzamelingen.');
+}
+
+function market(w,me,s,a) {
+  check(s.level[10],'Bouw eerst een handelspost.');
+  if (a.op==='accept') {
+    const ix=w.offers.findIndex(x=>x.from===a.from && x.id===a.id);
+    check(ix!==-1 && a.from!==me,'Dit aanbod is verlopen.');
+    const trade=w.offers[ix], other=w.players[trade.from].s;
+    check(other.level[10] && other.stock[trade.give]>=trade.amount && s.stock[trade.want]>=trade.ask,'Onvoldoende voorraad bij een van beide dorpen.');
+    other.stock[trade.give]-=trade.amount;
+    s.stock[trade.give]+=trade.amount;
+    s.stock[trade.want]-=trade.ask;
+    other.stock[trade.want]+=trade.ask;
+    for (const town of [s,other]) {
+      town.stock[13]+=5*tax(w);
+      town.trades++;
+      prestige(w,town,0.15);
+      record(town,'Vriendenruil voltooid · '+trade.amount+' '+goods[trade.give]+' voor '+trade.ask+' '+goods[trade.want]);
+    }
+    w.offers.splice(ix,1);
+    return;
+  }
+  check(integer(a.give,13) && integer(a.amount-1,100000) && s.stock[a.give]>=a.amount,'Controleer je voorraad.');
+  if (a.op==='sell') {
+    s.stock[a.give]-=a.amount;
+    s.stock[13]+=price(w,s,a.give)*a.amount;
+    s.trades++;
+    record(s,'Verkocht · '+a.amount+' '+goods[a.give]);
+  } else {
+    check(integer(a.want,13) && a.want!==a.give && integer(a.ask-1,100000));
+    w.offers=w.offers.filter(o=>o.from!==me);
+    w.offers.push({from:me,id:s.turn,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
+    record(s,'Ruil aangeboden op de vriendenmarkt.');
+  }
+}
+
+// Mutate a private snapshot. The caller commits only on success.
+export function play(w,me,a,now,rng=Math.random,collection=[]) {
+  const player=w.players[me],s=player.s;
+  const day=dayAt(w,now);
+  if (a.op==='place') {
+    check(integer(a.slot,5) && (a.slot<4 || me===0));
+    check(a.id===0 || s.finds.includes(a.id) || collection.includes(a.id));
+    if (a.slot===4) w.heritage=a.id;
+    else {
+      s.slots=s.slots.map(x=>x===a.id?0:x);
+      s.slots[a.slot]=a.id;
+    }
+    return;
+  }
+  check(!w.end && s.turn<rules.turns,'Het tijdperk is afgelopen.');
+  if (['favor','gift','free'].includes(a.op)) {
+    const extra=a.op==='free' && s.coupons>0 && (age(s.turn)<2 || s.days.free===day);
+    check(extra || s.days[a.op]!==day,'Deze beloning is al opgehaald.');
+    if (a.op==='favor') {
+      check(s.favor<cap(w),'Maximale gunst bereikt.');
+      s.favor=Math.min(cap(w),s.favor+(hasMod(w,3)?5:1));
+      record(s,'Koninklijke gunst · +'+s.favor/10+'% productie');
+    } else if (a.op==='gift') {
+      const key=[0,1,2,3,4][Math.floor(rng()*5)];
+      const n=15+Math.floor(rng()*16);
+      s.stock[key]+=n;
+      record(s,'Geschenk · +'+n+' '+goods[key]);
+    } else {
+      check((extra || age(s.turn)>=2) && integer(a.id,s.level.length) && s.level[a.id]>0);
+      check(invest(w,s,'build',a.id,true),'Geen volgende bouwlaag.');
+    }
+    if (extra) s.coupons--;
+    else s.days[a.op]=day;
+    rollFind(s,rng);
+    return;
+  }
+  check(available(w,s,now)>0,'Nog geen nieuwe beurt. Je dorp spaart er acht.');
+  switch (a.op) {
+    case 'learn': case 'build':
+      check(integer(a.id,s.level.length) && invest(w,s,a.op,a.id),'Controleer kennis, tijdperk en kosten.');
+      break;
+    case 'visit': {
+      check(integer(a.id,w.players.length) && a.id!==me);
+      const host=w.players[a.id].s;
+      check((host.level[15] || host.level[17]) && s.turn-s.lastVisit>=10,'Deze bedevaart is nog niet mogelijk.');
+      host.stock[14]+=2;
+      prestige(w,host,0.2);
+      s.lastVisit=s.turn;
+      record(host,'Een pelgrim uit '+s.name+' · +2 religie en +0,2 aanzien');
+      record(s,'Bedevaart naar '+host.name+' · +10% productie voor twee beurten');
+      break;
+    }
+    case 'sell': case 'offer': case 'accept': market(w,me,s,a); break;
+    case 'pass': steward(w,s); break;
+    case 'collect': break;
+    default: throw new Error('Onbekende spelactie.');
+  }
+  harvest(w,s,a.op==='pass');
+  if (a.op==='visit') s.blessing=2;
+  if (a.op!=='pass') rollFind(s,rng);
+  finish(w);
+}
+
