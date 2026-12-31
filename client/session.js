@@ -18,6 +18,10 @@ function local(reset=false,seal=0) {
   world=(!reset && save) || createWorld(0,1150);
   if (!world.players.length) join(world,'Dunmere',seal,0);
   game=world.players[0].s;
+  migrateTurns(world);
+  previewItem=0;
+  beginTurn(world,game,nowLocal());
+  persist();
   session={offers:world.offers,items:[]};
   paint();
   locate();
@@ -76,6 +80,7 @@ async function enter(op) {
   const name=$('tribe').value.trim(),seal=Number($('seal').value);
   if (op!=='resume' && !name) throw Error('Vul eerst je dorpsnaam in.');
   const data=await remote({...next,op:op==='resume'?'sync':op,name,seal,mods});
+  previewItem=0;
   credentials=next;
   localStorage.setItem('wx:'+room,key);
   localStorage.setItem('wx:last',room);
@@ -120,7 +125,7 @@ function suggest() {
   for (const [id,target] of plan) {
     if (game.level[id]>=target || (id===15 && !game.level[16])) continue;
     const tech=buildings[id].study;
-    if (studies[tech].era>age(game.turn) && !game.learned.includes(tech)) continue;
+    if (studies[tech].era>age(turnNumber(game)) && !game.learned.includes(tech)) continue;
     const learn=!game.learned.includes(tech);
     const act={op:learn?'learn':'build',id:learn?tech:id};
     if (learn) {
@@ -131,7 +136,7 @@ function suggest() {
     if ([8,13,12,16].includes(id)) break;
   }
   if (game.level[10] && game.stock[10]>100 && game.stock[13]<2000) return {op:'sell',give:10,amount:50};
-  return {op:'collect'};
+  return {op:'next'};
 }
 
 function nextRequirement(id) {
@@ -144,7 +149,7 @@ function simulateDay() {
     play(world,0,{op:'gift'},nowLocal());
     if (game.favor<cap(world) && game.days.favor!==day()) play(world,0,{op:'favor'},nowLocal());
   }
-  if (age(game.turn)>=2 && game.days.free!==day()) {
+  if (age(turnNumber(game))>=2 && game.days.free!==day()) {
     const id=[13,8,12,6,7,16,15,11,10,9,2,0,1,3].find(i=>
       game.level[i] && quote(world,game,'build',i)?.lock==='');
     if (id!==undefined) play(world,0,{op:'free',id},nowLocal());
@@ -152,8 +157,18 @@ function simulateDay() {
 }
 
 
+function simulateTurn() {
+  simulateDay();
+  while (!world.end && actionsLeft(game)>0) {
+    const next=suggest();
+    if (next.op==='next') break;
+    play(world,0,next,nowLocal());
+  }
+  if (!world.end) play(world,0,{op:'next'},nowLocal()+rules.interval);
+}
+
 function simulate(n) {
-  for (let i=0;i<n && !ended();i++) { simulateDay(); play(world,0,suggest(),nowLocal()) }
+  for (let i=0;i<n && !ended();i++) simulateTurn();
   persist();
   paint();
   if (ended()) { pause(); show('friends') }
@@ -162,14 +177,18 @@ function simulate(n) {
 async function command(a) {
   const old=game.turn;
   if (solo) {
-    play(world,0,a,nowLocal());
+    play(world,0,a,nowLocal()+(['next','pass'].includes(a.op)?rules.interval:0));
     persist();
     paint();
   } else {
-    apply(await remote({...credentials,...a,seq:session.seq}));
+    apply(await remote({...credentials,...a,seq:session.seq,turn:old}));
   }
   if (ended() && a.op!=='sync' && a.op!=='place') return show('friends');
+  if (a.op==='next'||a.op==='pass') {
+    notify(game.open?'Beurt '+turnNumber(game)+' · Opbrengst automatisch ontvangen.':'Beurt afgerond. De volgende opbrengst komt automatisch.');
+    return;
+  }
   if (view && a.op!=='sync') show(view,sub,true);
-  if (a.op!=='sync' && game.log[0].turn>=old && a.op!=='place') report(game.log[0].message);
+  if (a.op!=='sync' && game.log[0]?.turn>=old && a.op!=='place') report(game.log[0].message);
 }
 

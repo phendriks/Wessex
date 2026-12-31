@@ -1,6 +1,6 @@
-import { check, createWorld, join, catchUp, play, available, dayAt } from './world.mjs';
+import { check, createWorld, join, migrateTurns, beginTurn, catchUp, play, available, dayAt } from './world.mjs';
 import { rules } from './catalog.mjs';
-import { population } from './economy.mjs';
+import { population, turnNumber } from './economy.mjs';
 
 export function publicView(w,me,room,now,account) {
   const {s,seq,uid}=w.players[me];
@@ -9,7 +9,7 @@ export function publicView(w,me,room,now,account) {
     world:{start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
     balance:available(w,s,now),day:dayAt(w,now),offers:w.offers,
     roster:w.players.map(({s},id)=>({
-      id,name:s.name,pop:population(s),turn:s.turn,level:s.level,slots:s.slots,fame:s.stock[15]
+      id,name:s.name,pop:population(s),turn:turnNumber(s),level:s.level,slots:s.slots,fame:s.stock[15]
     }))
   };
 }
@@ -44,7 +44,8 @@ export async function handle(a,uid,rpc,now=Date.now()) {
     let me=w.players.findIndex(p=>p.key===key);
     const entering=['create','join'].includes(a.op);
     check(me>=0 || (entering && (a.op==='join' || !data.world)),'Wereldcode of privécode klopt niet.');
-    let changed=catchUp(w,now);
+    const migrated=migrateTurns(w);
+    let changed=catchUp(w,now)||migrated;
     if (me<0) {
       me=join(w,a.name,a.seal,now);
       w.players[me].key=key;
@@ -52,8 +53,9 @@ export async function handle(a,uid,rpc,now=Date.now()) {
       changed=true;
     }
     const p=w.players[me];
+    if (beginTurn(w,p.s,now)) changed=true;
     if (!entering && a.op!=='sync') {
-      check(a.seq===p.seq,'Dit dorp is al bijgewerkt. Ververs je kaart.');
+      check((a.turn===undefined || a.turn===p.s.turn) && a.seq===p.seq,'Dit dorp is al bijgewerkt. Ververs je kaart.');
       if (a.op==='link') {
         check(uid && !p.uid && !w.players.some(other=>other.uid===uid),'Koppeling niet mogelijk.');
         p.uid=uid;

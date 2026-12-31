@@ -1,5 +1,5 @@
 import { rules, goods, seals, age } from './catalog.mjs';
-import { harvest, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
+import { harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
 
 export function check(ok,message='Ongeldige keuze.') {
   if (!ok) throw new Error(message);
@@ -22,7 +22,9 @@ export function join(w,name,seal,now) {
   check(typeof name==='string' && /^[^<>\x00-\x1f]{1,24}$/u.test(name.trim()),'Kies een dorpsnaam van 1 tot 24 tekens.');
   check(!w.players.some(p=>p.s.name.toLowerCase()===name.trim().toLowerCase()),'Deze naam bestaat al.');
   const s=village(w,name.trim(),seal,Math.max(0,elapsed(w,now)+1-rules.bank));
-  return w.players.push({s,seq:0})-1;
+  const id=w.players.push({s,seq:0})-1;
+  beginTurn(w,s,now);
+  return id;
 }
 
 // A steward may unlock only basic food skills. Never spend rarer materials.
@@ -47,6 +49,40 @@ function finish(w) {
   }
 }
 
+// Migrate pre-action snapshots on first use, including local browser saves.
+// The old turn counter already includes all previously paid harvests.
+export function migrateTurns(w) {
+  let changed=false;
+  for (const {s} of w.players) {
+    if (s.open!==undefined) continue;
+    s.open=false;
+    s.used=0;
+    changed=true;
+  }
+  return changed;
+}
+
+// Credit production once. A reload or another command cannot harvest again.
+export function beginTurn(w,s,now,automatic=false) {
+  if (s.open || available(w,s,now)<=0) return false;
+  s.open=true;
+  s.used=0;
+  harvest(w,s,automatic);
+  finish(w);
+  return true;
+}
+
+function completeTurn(w,s,automatic) {
+  if (automatic) {
+    if (actionsLeft(s)>0) steward(w,s);
+    s.automatic++;
+  }
+  s.turn++;
+  s.open=false;
+  s.used=0;
+  finish(w);
+}
+
 // Replay expired turns in chronological order across villages, even after long absences.
 export function catchUp(w,now) {
   const ticks=elapsed(w,now);
@@ -55,10 +91,9 @@ export function catchUp(w,now) {
   for (let t=Math.min(...w.players.map(p=>p.s.turn));t<target && !w.end;t++) {
     for (const {s} of w.players) {
       if (s.turn!==t) continue;
-      steward(w,s);
-      harvest(w,s,true);
+      beginTurn(w,s,now,true);
+      if (!w.end) completeTurn(w,s,true);
       changed=true;
-      finish(w);
       if (w.end) break;
     }
   }
@@ -101,7 +136,7 @@ function market(w,me,s,a) {
   } else {
     check(integer(a.want,13) && a.want!==a.give && integer(a.ask-1,100000));
     w.offers=w.offers.filter(o=>o.from!==me);
-    w.offers.push({from:me,id:s.turn,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
+    w.offers.push({from:me,id:rules.turns+s.turn*rules.actions+s.used,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
     record(s,'Ruil aangeboden op de vriendenmarkt.');
   }
 }
@@ -122,7 +157,7 @@ export function play(w,me,a,now,rng=Math.random,collection=[]) {
   }
   check(!w.end && s.turn<rules.turns,'Het tijdperk is afgelopen.');
   if (['favor','gift','free'].includes(a.op)) {
-    const extra=a.op==='free' && s.coupons>0 && (age(s.turn)<2 || s.days.free===day);
+    const extra=a.op==='free' && s.coupons>0 && (age(turnNumber(s))<2 || s.days.free===day);
     check(extra || s.days[a.op]!==day,'Deze beloning is al opgehaald.');
     if (a.op==='favor') {
       check(s.favor<cap(w),'Maximale gunst bereikt.');
@@ -134,7 +169,7 @@ export function play(w,me,a,now,rng=Math.random,collection=[]) {
       s.stock[key]+=n;
       record(s,'Geschenk · +'+n+' '+goods[key]);
     } else {
-      check((extra || age(s.turn)>=2) && integer(a.id,s.level.length) && s.level[a.id]>0);
+      check((extra || age(turnNumber(s))>=2) && integer(a.id,s.level.length) && s.level[a.id]>0);
       check(invest(w,s,'build',a.id,true),'Geen volgende bouwlaag.');
     }
     if (extra) s.coupons--;
@@ -143,6 +178,16 @@ export function play(w,me,a,now,rng=Math.random,collection=[]) {
     return;
   }
   check(available(w,s,now)>0,'Nog geen nieuwe beurt. Je dorp spaart er acht.');
+  beginTurn(w,s,now);
+  if (w.end) return;
+  // Older clients call the end-turn operation "collect".
+  if (['next','collect','pass'].includes(a.op)) {
+    if (a.op!=='pass') rollFind(s,rng);
+    completeTurn(w,s,a.op==='pass');
+    beginTurn(w,s,now);
+    return;
+  }
+  check(actionsLeft(s)>0,'Je acties zijn op. Kies Volgende beurt.');
   switch (a.op) {
     case 'learn': case 'build':
       check(integer(a.id,s.level.length) && invest(w,s,a.op,a.id),'Controleer kennis, tijdperk en kosten.');
@@ -159,13 +204,10 @@ export function play(w,me,a,now,rng=Math.random,collection=[]) {
       break;
     }
     case 'sell': case 'offer': case 'accept': market(w,me,s,a); break;
-    case 'pass': steward(w,s); break;
-    case 'collect': break;
     default: throw new Error('Onbekende spelactie.');
   }
-  harvest(w,s,a.op==='pass');
+  s.used++;
   if (a.op==='visit') s.blessing=2;
-  if (a.op!=='pass') rollFind(s,rng);
   finish(w);
 }
 

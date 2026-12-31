@@ -2,6 +2,7 @@ const ONLINE = {url:"https://dedfhfymsmzpgzsnxlof.supabase.co",key:"sb_publishab
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const glyphs={
+ crown:'M3 6l5 4 4-7 4 7 5-4-2 12H5z M5 21h14',
  map:'M2 5l7-3 6 3 7-3v17l-7 3-6-3-7 3z M9 2v17m6-14v17',
  village:'M2 12l10-9 10 9M5 10v10h14V10M10 20v-6h4v6M2 20h20M12 3V1',
  book:'M12 6Q8 2 2 4v15q6-2 10 2 4-4 10-2V4q-6-2-10 2v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1',

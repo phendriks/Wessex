@@ -44,7 +44,7 @@ function knowledge() {
     nodes+=`<button id="study-${id}" class="node ${status}" style="left:${x}px;top:${y}px" data-do="study:${id}" ${tip(help)}>
       <span>${glyph(id)} ${roman[t.era+1]} ${!q?icon('check',14):''}</span><b>${t.name}</b><small>${label}</small></button>`;
   });
-  return `<div class="epochs">${ages.map((name,i)=>`<div class="${age(game.turn)===i?'current':''}"><b>${roman[i+1]} · ${name}</b><small>Vanaf beurt ${[0,48,100,152][i]}</small></div>`).join('')}</div>
+  return `<div class="epochs">${ages.map((name,i)=>`<div class="${age(turnNumber(game))===i?'current':''}"><b>${roman[i+1]} · ${name}</b><small>Vanaf beurt ${[1,48,100,152][i]}</small></div>`).join('')}</div>
     <p>Volg de lijnen van links naar rechts. Kies een technologie voor de kosten en de gebouwen die je vrijspeelt.</p>
     <div id="branches" tabindex="0" aria-label="Technologieboom"><div class="tree"><svg width="1016" height="470" fill="none" stroke-width="2">${edges}</svg>${nodes}</div></div>
     <div class="key"><span>Ontdekt</span><span>Beschikbaar</span><span>Vergrendeld</span></div>`;
@@ -53,7 +53,7 @@ function researchDetail(id) {
   const t=studies[id], q=quote(world,game,'learn',id);
   return `<section><h3>${t.name}</h3><p>Tijdperk ${roman[t.era+1]} · ${ages[t.era]}</p>
     <p>Voorkennis · ${prerequisitesText(t)}</p><p>Opent · ${unlocks(id)}</p>
-    ${q?`<p>${listCost(q.cost)}</p><p>${reason(q)}</p>${btn('learn:'+id,'Onderzoeken · 1 beurt','primary',!q.ready||unavailable())}`:
+    ${q?`<p>${listCost(q.cost)}</p><p>${reason(q)}</p>${btn('learn:'+id,'Onderzoeken · 1 actie','primary',!q.ready||unavailable())}`:
       '<p>Ontdekt</p>'+button('village','Naar Dorp')}</section>`;
 }
 function chronicle() {
@@ -93,7 +93,7 @@ function marketView() {
     <div class="offerRow"><b>Ik bied</b>${pick('give',0)}${number('amount')}<button id="sell" data-do="sell" class="secondary">Verkopen</button></div>
     <p id="revenue"></p>
     <div class="offerRow"><b>Ik vraag</b>${pick('want',1)}${number('ask')}<button id="offer" class="primary" data-do="offer">Aanbieden</button></div>
-    <p id="ratio"></p><small>Pas het gevraagde aantal naar wens aan. Een nieuw aanbod vervangt je vorige. Verkopen, aanbieden of accepteren kost 1 beurt.</small></section>
+    <p id="ratio"></p><small>Pas het gevraagde aantal naar wens aan. Een nieuw aanbod vervangt je vorige. Verkopen, aanbieden of accepteren kost 1 actie.</small></section>
     <section class="exchange"><h2>Aanbiedingen</h2>
     ${session.offers.length?`<table><thead><tr><th>Dorp</th><th>Biedt</th><th>Vraagt</th><th></th></tr></thead><tbody>
     ${session.offers.map(o=>`<tr><td>${esc(roster[o.from].name)}</td><td>${o.amount} ${goods[o.give]}</td><td>${o.ask} ${goods[o.want]}</td>

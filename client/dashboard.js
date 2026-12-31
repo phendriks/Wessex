@@ -9,7 +9,7 @@ const shortage=q=>Object.entries(q.cost).map(([key,n])=>{
   return n+' '+goods[key]+(diff>0?' (nog '+fmt(diff)+')':'');
 }).join(' · ')||'Gratis';
 function reason(q) {
-  return [q.lock,ended()?'Spel afgelopen':!balance()?'Geen beurt beschikbaar':''].filter(Boolean).join(' · ');
+  return [q.lock,ended()?'Spel afgelopen':!balance()?'Geen beurt beschikbaar':!actionsLeft(game)?'Geen acties meer':''].filter(Boolean).join(' · ');
 }
 
 // The atlas is shared by the map, the building palette and the close-up.
@@ -55,7 +55,7 @@ function navigation() {
 
 function statusBar() {
   $('date').innerHTML=`<h1>${Math.floor(year(game.turn))} n.Chr.</h1>
-    <div>${solo?'Simulatie':'Online'} · Beurt ${game.turn}/200</div><small id="clock"></small>`;
+    <div>${solo?'Simulatie':'Online'} · Beurt ${turnNumber(game)}/200</div><small id="clock"></small>`;
   const resources=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
   $('stock').innerHTML=resources.filter(i=>game.stock[i]||[0,1,2,13,14,15].includes(i)).map(i=>{
     const signet=({0:art(2),1:art(3),2:art(5),13:art(6),15:art(8)})[i]||glyph([0,0,0,24,16,23,23,23,26,1,12,6,7,14,28,14][i]);
@@ -77,7 +77,7 @@ function buildTile(b,id) {
   const ready=q?.ready&&!unavailable();
   const next=level?'Verbeteren naar ':'Bouwen op niveau ';
   const label=b.name+(level?' '+roman[level]:' · Nog niet gebouwd');
-  const help=[label,level?benefit(id,level):'',q?next+roman[level+1]+' · 1 beurt':'Hoogste niveau',
+  const help=[label,level?benefit(id,level):'',q?next+roman[level+1]+' · 1 actie':'Hoogste niveau',
     q?benefit(id,level+1):'',q?shortage(q):'',q?reason(q):''].filter(Boolean).join('\n');
   return `<button class="plot ${level?'built':''} ${ready?'ready':'blocked'}" data-do="${ready?'build':'peek'}:${id}" ${tip(help)}>
     ${buildingArt(id)}<small>${compactNames[id]}</small>
@@ -96,7 +96,7 @@ function sidebar() {
     ${glyph(id)}<span>${t.name}</span><small>${q.lock?'Tijdperk '+roman[t.era+1]:q.ready&&!unavailable()?'Klaar':'Bekijken'}</small></button>`).join('')||'Alle kennis ontdekt'}</div>
     <div class="railTitle"><h2>${icon('build',18)} Gebouwen</h2><small>${game.level.filter(Boolean).length}/${buildings.length}</small></div>
     <div class="plots">${buildings.map(buildTile).join('')}</div>
-    <div class="railNote">+ Bouwen of verbeteren · 1 beurt</div>`;
+    <div class="railNote">+ Bouwen of verbeteren · 1 actie</div>`;
 }
 
 function standings() {
@@ -124,7 +124,7 @@ function drawPage() {
   info.hidden=true;
   document.querySelector('main').dataset.page=page;
   $('screen').hidden=map;
-  $('map').hidden=$('zoom').hidden=$('ranking').hidden=!map;
+  $('map').hidden=$('zoom').hidden=!map;
   $('rail').hidden=!(map||village);
   $('controls').hidden=!map;
   if (map||village) {
@@ -134,10 +134,12 @@ function drawPage() {
     $('rail').scrollTop=scroll;
     document.querySelector('.plots').scrollLeft=offset;
   }
+  const rank=$('ranking');
+  const top=rank.scrollTop,left=rank.scrollLeft;
+  rank.innerHTML=standings();
+  rank.scrollTop=top;
+  rank.scrollLeft=left;
   if (map) {
-    const rankScroll=$('ranking').scrollTop;
-    $('ranking').innerHTML=standings();
-    $('ranking').scrollTop=rankScroll;
     mapDraw();
     return;
   }

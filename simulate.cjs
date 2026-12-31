@@ -18,13 +18,12 @@ for (let seal=0;seal<5;seal++) {
     join(world,'Dunmere',seal,0);
     game=world.players[0].s;
     while (!world.end) {
-      simulateDay();
-      play(world,0,suggest(),nowLocal());
+      simulateTurn();
       assert(game.stock.every(v=>Number.isFinite(v)&&v>=0));
       assert(game.turn<=200);
     }
     wins+=Number(game.stock[15]>=100);
-    turns+=game.turn;
+    turns+=turnNumber(game);
     score+=game.stock[15];
   }
   console.log(seals[seal].split(' · ')[0],wins,'/120',Math.round(turns/120),'beurten',Math.round(score/120),'aanzien');

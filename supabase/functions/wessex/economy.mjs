@@ -1,5 +1,8 @@
-import { buildings, studies, age, goods, seals } from './catalog.mjs';
+import { rules, buildings, studies, age, goods, seals } from './catalog.mjs';
 
+// turn counts completed turns. Old saves have no open turn yet.
+export const turnNumber = s => s.turn + Number(!!s.open);
+export const actionsLeft = s => s.open ? rules.actions - s.used : 0;
 export const population = s => s.people.reduce((a,b)=>a+b,0);
 export const value = (s,i) => buildings[i].levels[s.level[i]-1]?.value ?? 0;
 export const hasMod = (w,id) => w.mods.includes(id);
@@ -9,13 +12,13 @@ export const eventAt = (w,t) => t>=12 && t%12<3 ? (w.seed+Math.floor(t/12))%4 : 
 export const tax = w => hasMod(w,5) ? 0.75 : 1;
 
 export function record(s,message) {
-  s.log.unshift({turn:s.turn,message});
+  s.log.unshift({turn:turnNumber(s),message});
   s.log.length = Math.min(60,s.log.length);
 }
 
 export function village(w,name,seal,turn) {
   const s = {
-    name, seal, turn, stock:goods.map(()=>0), people:[4,0,0,0], growth:0,
+    name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:[4,0,0,0], growth:0,
     level:buildings.map(()=>0), learned:[0], favor:0, days:{}, coupons:0,
     hungry:false, blessing:0, lastVisit:-10, trades:0, log:[], finds:[], slots:[0,0,0,0],
     automatic:0
@@ -57,7 +60,7 @@ export function quote(w,s,kind,id) {
   const entry=learn ? studies[id] : b?.levels[s.level[id]];
   if (!entry || (learn && s.learned.includes(id))) return null;
   let lock='';
-  if (learn && entry.era>age(s.turn)) lock='Tijdperk '+(entry.era+1);
+  if (learn && entry.era>age(turnNumber(s))) lock='Tijdperk '+(entry.era+1);
   if (learn) {
     const missing=entry.requires.filter(key=>!s.learned.includes(key));
     if (missing.length) lock='Eerst '+missing.map(key=>studies[key].name).join(' en ');
@@ -129,10 +132,9 @@ function processBatch(a,out,amount,inputs) {
 }
 
 export function harvest(w,s,auto) {
-  s.turn++;
-  if (auto) s.automatic++;
+  const number=turnNumber(s);
   eat(w,s);
-  const event=eventAt(w,s.turn);
+  const event=eventAt(w,number);
   const a=s.stock;
   const factor=(1+s.favor/1000)*(auto?(hasMod(w,6)?0.55:0.8):1)
     *(s.hungry?0.85:1)*(hasMod(w,2)?1.25:1)*(s.blessing?1.1:1);
@@ -160,7 +162,7 @@ export function harvest(w,s,auto) {
     const faith=a[14]*(event===2?1.5:1);
     prestige(w,s,0.1+0.25*Math.log1p(a[13])+0.30*Math.log1p(faith)+0.05*s.trades);
   }
-  if (hasMod(w,8) && s.turn%20===0) s.coupons++;
+  if (hasMod(w,8) && number%20===0) s.coupons++;
 }
 
 export function prestige(w,s,amount) {

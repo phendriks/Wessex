@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {handle} = require('./supabase/functions/wessex/service.mjs');
-const {createWorld,join,play,catchUp,available,rollFind} = require('./supabase/functions/wessex/world.mjs');
+const {createWorld,join,play,migrateTurns,beginTurn,catchUp,available,rollFind} = require('./supabase/functions/wessex/world.mjs');
 const {rules,buildings} = require('./supabase/functions/wessex/catalog.mjs');
 
 async function test() {
@@ -26,7 +26,12 @@ async function test() {
   const commands=await Promise.allSettled([request(a,'gift',{seq:0}),request(a,'gift',{seq:0})]);
   assert.equal(commands.filter(x=>x.status==='fulfilled').length,1);
   await assert.rejects(request(a,'gift',{seq:1}));
-  await request(a,'collect',{seq:1});
+  const before=await request(a,'sync');
+  assert.equal(before.state.open,true);
+  assert.deepEqual((await request(a,'sync')).state.stock,before.state.stock);
+  await request(a,'next',{seq:1,turn:0});
+  assert.equal((await request(a,'sync')).state.open,false);
+  await assert.rejects(request(a,'next',{seq:2,turn:0}));
   await assert.rejects(request(a,'collect',{seq:2}));
   for (let i=2;i<20;i++) await request(key(),'join',{name:'Dorp '+i});
   await assert.rejects(request(key(),'join',{name:'Vol'}));
@@ -38,6 +43,52 @@ async function test() {
   assert(!catchUp(saved,later));
   catchUp(saved,1000+200*rules.interval);
   assert(saved.end && saved.players.every(p=>p.s.turn===200));
+  // A pre-upgrade village gets exactly one harvest on its first available turn.
+  const legacy=createWorld(0,0);
+  join(legacy,'Ely',1,0);
+  const old=legacy.players[0].s;
+  delete old.open;
+  delete old.used;
+  old.turn=3;
+  const wood=old.stock[0];
+  assert(migrateTurns(legacy));
+  assert(!migrateTurns(legacy));
+  assert.equal(old.stock[0],wood);
+  assert(!beginTurn(legacy,old,2*rules.interval));
+  assert(beginTurn(legacy,old,3*rules.interval));
+  assert(!beginTurn(legacy,old,3*rules.interval));
+  assert.equal(old.stock[0],wood+12);
+
+  const active=createWorld(0,0);
+  join(active,'Ware',0,0);
+  const village=active.players[0].s;
+  assert.equal(village.stock[0],12);
+  village.stock[0]=200;
+  village.stock[1]=200;
+  const grain=village.stock[2];
+  play(active,0,{op:'learn',id:2},0);
+  play(active,0,{op:'build',id:4},0);
+  assert.equal(village.level[4],1);
+  assert.equal(village.stock[2],grain);
+  assert.equal(village.turn,0);
+  assert.equal(village.used,2);
+  assert.throws(()=>play(active,0,{op:'build',id:0},0),/acties/);
+  play(active,0,{op:'favor'},0);
+  assert.equal(village.used,2);
+  play(active,0,{op:'next'},0);
+  assert(!village.open);
+  assert.equal(village.turn,1);
+  assert.throws(()=>play(active,0,{op:'next'},0));
+  assert(beginTurn(active,village,rules.interval));
+  assert.equal(village.used,0);
+  assert(village.stock[4]>0);
+  play(active,0,{op:'build',id:0},rules.interval);
+  const stock=village.stock[0];
+  catchUp(active,9*rules.interval);
+  assert.equal(village.turn,2);
+  assert.equal(village.automatic,1);
+  assert(village.stock[0]<=stock);
+  assert(!catchUp(active,9*rules.interval));
   const w=createWorld(0,0);
   join(w,'A',0,0);
   join(w,'B',1,0);
@@ -56,7 +107,10 @@ async function test() {
   x.stock[11]=40;
   y.stock[10]=60;
   play(w,0,{op:'offer',give:11,amount:40,want:10,ask:60},0);
-  play(w,1,{op:'accept',from:0,id:0},0);
+  const stale=w.offers[0].id;
+  play(w,0,{op:'offer',give:11,amount:40,want:10,ask:60},0);
+  assert.throws(()=>play(w,1,{op:'accept',from:0,id:stale},0),/verlopen/);
+  play(w,1,{op:'accept',from:0,id:w.offers[0].id},0);
   assert.equal(x.stock[10],60);
   assert.equal(y.stock[11],40);
   assert.equal(x.stock[15],0.15);

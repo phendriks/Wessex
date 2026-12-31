@@ -6,15 +6,10 @@ function paint() {
   statusBar();
   $('zoom').innerHTML=ib('out','minus','Uitzoomen')+ib('in','plus','Inzoomen')+ib('center','center','Mijn dorp')+ib('overview','layers',solo?'Voorbeeld met 20 dorpen':'Wereldkaart');
   $('controls').innerHTML=ib('settings','settings','Instellingen')+
-    (solo?btn('step','+1 beurt','',ended())+btn('auto',auto?'Pauzeren':icon('next',16)+' Simuleren','go',ended()):
-    btn('sync','Verversen','')+btn('pass','Overlaten','go',unavailable()));
-  const next=suggest();
-  const aim=next.op==='learn'||next.op==='build'?quote(world,game,next.op,next.id):null;
-  const event=eventAt(world,game.turn);
-  const hint=event>=0?events[event]:game.hungry?'Voedseltekort · productie −15%':ages[age(game.turn)]+' · '+fmt(game.stock[15])+' / 100 aanzien';
-  $('task').innerHTML=`<div class="row">${town(phase(game))}<div><h2>${ended()?'Eindstand':unavailable()?'Je dorp spaart beurten':aim?.label||'Grondstoffen innen'}</h2><p>${hint}</p></div></div>
-    ${ended()?btn('friends','Ranglijst'):unavailable()?btn('bonus','Aan het hof'):btn(aim?next.op+':'+next.id:'collect',aim?(next.op==='learn'?'Onderzoek':'Bouwen'):'Innen') }`;
-  $('legend').innerHTML=[['village:1',5,'Voorraad'],['atlas',19,'Gebouwen'],['bonus',13,'Aan het hof'],['relics',11,'Verzamelingen'],['friends',9,'Ranglijst']].map(([k,i,label])=>btn(k,glyph(i)+label,'')).join('');
+    (solo?btn('auto',auto?'Pauzeren':icon('next',16)+' Simuleren','go',ended()):
+    btn('sync','Verversen','')+btn('pass','Overlaten','go',!game.open||ended()));
+  turnBar();
+  $('legend').innerHTML=[['village:1',5,'Voorraad'],['atlas',19,'Gebouwen'],['bonus',13,'Aan het hof'],['relics',11,'Verzamelingen']].map(([k,i,label])=>btn(k,glyph(i)+label,'')).join('');
   drawPage();
   clock();
 }
@@ -35,7 +30,7 @@ function show(k,i=0,keep=false) {
     online:lobbyView,codes:codeView,settings:settingsView,account:profileView,
     friends,relics:collectibles,
     atlas:()=>buildings.map((b,id)=>'<section><h3>'+b.name+'</h3>'+b.levels.map((v,n)=>'<p>'+benefit(id,n+1)+' · '+listCost(v.cost)+'</p>').join('')+'</section>').join(''),
-    help:()=>'<h3>1050 – 1300 · Wessex</h3><p>Bereik als eerste 100 aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na 200 beurten wint de hoogste score.</p><p>Online krijg je direct een beurt en elke drie uur een nieuwe. Je spaart er acht. Elke bouw, ontdekking, verkoop, aanbieding, ruil, bedevaart of inning gebruikt één beurt. Overlaten en verlopen beurten geven de rentmeester 80% productie en eenvoudige verbeteringen.</p><p>Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort. Bekijk je voorraad bovenaan. Sleep en zoom op de kaart.</p>'+button('online','Online spelen')
+    help:()=>'<h3>1050 – 1300 · Wessex</h3><p>Bereik als eerste 100 aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na 200 beurten wint de hoogste score.</p><p>Online krijg je direct een beurt en elke drie uur een nieuwe. Je spaart er acht. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag twee acties doen, zoals bouwen, onderzoeken, handelen of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. De rentmeester handelt verlopen beurten af en ontvangt bij ongeopende beurten 80% productie.</p><p>Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort. Bekijk je voorraad bovenaan. Sleep en zoom op de kaart.</p>'+button('online','Online spelen')
   };
   $('heading').innerHTML='<h2>'+titles[k]+'</h2>'+ib('close','close','Sluiten','round');
   $('content').innerHTML='<p id="alert" role="status"></p>'+render[k]();
@@ -62,6 +57,7 @@ async function action(op,id,target) {
   if (op==='in'||op==='out') return zoom(op==='in'?1.25:0.8);
   if (op==='center') { navigate('map'); scale=1;preview=false;mapDraw();return locate() }
   if (op==='overview') { navigate('map');return overview() }
+  if (op==='next' && auto) return pause();
   if (op==='auto') {
     if (auto) return pause();
     auto=setInterval(()=>simulate(1),450);
@@ -76,9 +72,10 @@ async function action(op,id,target) {
     closeView();
     return local(true,seal);
   }
-  if (op==='step'||op==='ten'||op==='finish') {
+  if (op==='unveil') return unveil();
+  if (op==='ten'||op==='finish') {
     closeView();
-    return simulate(op==='step'?1:op==='ten'?10:200);
+    return simulate(op==='ten'?10:200);
   }
   if (op==='copy') {
     await navigator.clipboard.writeText(id?credentials.key:credentials.room);
