@@ -1,0 +1,4 @@
+project_id = "wessex"
+[functions.wessex]
+# De functie controleert elk token met Supabase Auth voordat ze gegevens leest.
+verify_jwt = false
