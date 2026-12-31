@@ -7,7 +7,7 @@ const CONFIG = {
 
 
 'use strict';
-const names=['Hout','Steen','Erts','Voedsel','Rijkdom','Moraal','Aanzien'];
+const names=['Hout','Steen','Erts','Voedsel','Rijkdom','Moraal','Aanzien','Klei','Zout','Geloof'];
 const tabs={map:'Wereldkaart',village:'Nederzetting',book:'Kennis',trade:'Handel',log:'Kroniek'};
 
 const fmt=x=>Number(x.toFixed(1)).toLocaleString('nl-NL');
@@ -47,8 +47,42 @@ const buildings=[
  ['Steengroeve','+1 steen per steenhouwer.',5,[80,25,10],3],
  ['Ertsmijn','+1 erts per mijnwerker.',5,[90,35,0,15],3],
  ['Akkers & jachtgronden','+1 voedsel per jager.',3,[55,0,10],3],
- ['Steencirkel','Een heiligdom in drie fasen. +800 aanzien bij voltooiing. Daarna elke beurt +8 aanzien en +5 rijkdom van pelgrims.',84,[345,395,100,130,65],1]
+ ['Steencirkel','Een heiligdom in drie fasen. +800 aanzien bij voltooiing. Daarna elke beurt +8 aanzien en +5 rijkdom van pelgrims plus +3 geloof.',84,[345,395,100,130,65],1],
+ ['Kleiput','+3 klei per beurt per niveau. Klei is nodig voor aardewerk, altaren en waterputten.',3,[40,10,5],2],
+ ['Pottenbakkerij','Verwerkt per niveau 2 klei tot 4 rijkdom per beurt. Werkt alleen bij voldoende klei.',5,[55,20,10,0,0,0,0,12],2],
+ ['Bronaltaar','+2 geloof per beurt per niveau. Geloof houdt de moraal op peil in grotere dorpen.',4,[30,40,0,0,0,0,0,9],2],
+ ['Zoutpannen','+2 zout per beurt per niveau. De markt verkoopt het zout.',4,[60,20,10,0,0,0,0,6],2],
+ ['Zoutmarkt','Verkoopt per niveau 2 zout voor 6 rijkdom en 3 aanzien per beurt. Vereist voldoende zout.',6,[85,35,0,0,15,0,0,0,10],2],
+ ['Waterput','Vermindert de voedselbehoefte met 12% en geeft +0,5 moraal per beurt.',5,[55,35,0,0,0,0,0,15],1]
 ];
+function upgrade(s){
+ while(s.stock.length<names.length)s.stock.push(0);
+ while(s.level.length<buildings.length)s.level.push(0);
+ return s
+}
+function needs(pop=game.pop){
+ const extra=Math.max(0,pop-12);
+ return {food:pop*(1+extra*.03)*m*(game.level[12]?.88:1),money:extra*(.12+extra*.025)*m,
+ faith:Math.max(0,pop-16)*.2,stress:extra*.14}
+}
+function economy(){
+ const l=game.level,n=needs(),council=has(2,4)?routes().length:0,h=l[6];
+ const clay=l[7]*3*m,salt=l[10]*2*m;
+ const pots=Math.min(l[8],Math.floor((game.stock[7]+clay+1e-8)/(2*m)));
+ const stalls=Math.min(l[11],Math.floor((game.stock[8]+salt+1e-8)/(2*m)));
+ const gold=((has(1,4)?5:0)+h*5+council+(pots*4+stalls*6)*m)*market()-n.money;
+ const faith=2*l[9]+h*3-n.faith;
+ const poor=game.stock[4]+gold< -1e-8,doubt=game.stock[9]+faith< -1e-8;
+ const mood=(has(1,3)?2:0)+(has(3,1)?1:0)+l[12]*.5-n.stress-(poor?2:0)-(doubt?1.5:0);
+ const rest=Math.max(0,Math.min(40-game.stock[5],free()*2));
+ const recovery=Math.max(0,Math.min(52-game.stock[5],3));
+ return {poor,doubt,pots,stalls,net:[produce(0),produce(1),produce(2),produce(3)-n.food,gold,
+ Math.max(mood+rest,recovery>0?recovery:-10),council+h*8+3*stalls,clay-pots*2*m,salt-stalls*2*m,faith]}
+}
+function rates(){return economy().net}
+
+
+
 const sites=['Eikenbos','Sarsen-steengroeve','Koper- en ijzerertsader','Vruchtbare grond & wild'];
 const neighbors=[
 // naam, positie, rivier, gewild product, ontvangen product, basisreistijd, route
@@ -64,7 +98,7 @@ const interval=4*3600000/t;
 const saveKey='wessex-v1-'+[t,m,p].join('-');
 const year=n=>n===p?900:1150-n*(250/p);
 function fresh(name='Dunmere'){
- return {name,camp:true,turn:0,stamp:Date.now(),stock:[30,0,0,42,0,85,0],pop:4,growth:0,jobs:[2,0,0,2],tech:[0,0,0,0],level:[0,0,0,0,0,0,0],buff:{},build:null,study:null,trip:null,eventAt:delay(),log:[
+ return {name,camp:true,turn:0,stamp:Date.now(),stock:[30,0,0,42,0,85,0,0,0,0],pop:4,growth:0,jobs:[2,0,0,2],tech:[0,0,0,0],level:Array(buildings.length).fill(0),buff:{},build:null,study:null,trip:null,eventAt:delay(),log:[
  {turn:0,title:'Je stam vestigt zich op Salisbury Plain.',detail:'Bouw een tweede rondhuis om nieuwe gezinnen te verwelkomen.',icon:'flag'},
  {turn:0,title:'De dorpsoudste opent de raad.',detail:'Kies een naam voor je stam en bepaal welke kennis je wilt doorgeven.',icon:'book'}]};
 }
@@ -86,12 +120,6 @@ const speed=()=>has(1,2)?1.55:has(1,1)?1.2:1;
 const baseValue=i=>([3.5,3,2,4.5][i]+game.level[i+2])*speed()*(i===3&&game.buff.chill?.75:i===1&&game.buff.frost?.5:1);
 const produce=i=>(game.jobs[i]*baseValue(i)*m)*(game.stock[5]/100);
 const market=()=>game.buff.collapse?.8:1;
-function rates(){
- let council=has(2,4)?routes().length:0,h=game.level[6];
- return [produce(0),produce(1),produce(2),produce(3)-game.pop*m,
- ((has(1,4)?5:0)+h*5+council)*market(),
- (has(1,3)?2:0)+(has(3,1)?1:0)+Math.max(0,Math.min(40-game.stock[5],free()*2)),council+h*8];
-}
 function add(i,v){game.stock[i]=clamp(game.stock[i]+v,i===5?10:0,i===5?100:i===3?foodCap():Infinity)}
 const opening=['Tweede rondhuis','Nieuwe gezinnen brengen gereedschap en voorraden mee.',2,[20]];
 const phase=s=>s.camp?0:s.level[6]?5:s.tech[0]>=3?4:s.tech[0]>=2||s.level[0]>=2?3:s.tech[0]>=1?2:1;
@@ -184,14 +212,18 @@ function trigger(i){let [title,story,run]=events[i];log(title,story+run(),'star'
 function tick(){
  if(done())return;
  game.turn++;
- let net=rates(),short=game.stock[3]+net[3]<0;
+ let e=economy(),net=e.net,short=game.stock[3]+net[3]<0;
  net.forEach((v,i)=>add(i,v));
+ if(e.poor&&!game.poor)log('De kas is leeg','−2 moraal per beurt. Verkoop goederen of bouw een pottenbakkerij.','trade');
+ if(e.doubt&&!game.doubt)log('Onzekerheid in de stam','−1,5 moraal per beurt. Bouw een bronaltaar voor geloof.','people');
+ game.poor=e.poor;game.doubt=e.doubt;
  if(short){
   add(5,-6);game.growth=0;
+  if(game.jobs[3]===game.pop&&game.stock[5]<52)add(5,Math.min(11,52-game.stock[5]));
   if(game.hungry&&!game.sick&&!has(2,2)){
    game.sick=true;add(5,-4);log('Ziekte in de rondhuizen','Aanhoudende honger kost nog eens 4 moraal. Een genezershut voorkomt dit.','people');
   }if(!game.hungry)log('Voedseltekort','−6 moraal per hongerbeurt. Verplaats arbeiders naar de jacht.','people')}
- else if(game.pop<space()&&game.stock[3]>=game.pop*2){
+ else if(!e.poor&&!e.doubt&&game.stock[5]>=55&&game.pop<space()&&game.stock[3]>=game.pop*2){
   game.growth+=has(2,2)?2:1;
   if(game.growth>=6){game.pop++;game.growth=0;log('Een nieuwe bewoner.','Er is een extra arbeider beschikbaar.','people')}
  }
@@ -214,7 +246,7 @@ function resolveWorld(world,user,a,now){
  let me=players.findIndex(x=>x.uid===user),changed=false;
  const turn=Math.min(p,Math.floor((now-world.start)/interval));
  for(const player of players){
-  game=player.state;
+  game=upgrade(player.state);
   while(game.turn<turn){tick();game.stamp=world.start+game.turn*interval;changed=true}
  }
  function nameOf(n){
@@ -224,7 +256,7 @@ function resolveWorld(world,user,a,now){
  }
  if(me<0){
   requireGame(a.op==='join','Meld je aan met de wereldcode.');
-  requireGame(players.length<8&&turn<p,'Deze wereld is vol of afgelopen.');
+  requireGame(players.length<20&&turn<p,'Deze wereld is vol of afgelopen.');
   const s=fresh(nameOf(a.name));
   s.turn=turn;s.stamp=world.start+turn*interval;s.eventAt=turn+delay();
   s.log.forEach(l=>l.turn=turn);
@@ -244,7 +276,7 @@ function resolveWorld(world,user,a,now){
     else{requireGame(game.jobs[i]>0,'Geen arbeider aanwezig.');game.jobs[i]--}
     break;
    case 'learn':case 'make':{
-    const research=a.op==='learn';index(research?4:7);
+    const research=a.op==='learn';index(research?4:buildings.length);
     const k=research?'study':'build';requireGame(!game[k],'Al bezig.');
     begin(research,i);requireGame(game[k],'Controleer kosten en vereisten.');break;
    }
