@@ -147,3 +147,13 @@ export const health=(s,i)=>(s.hp?.[i]??4)/4;
 export const tradeMax=s=>s.hp?Math.floor(frontier.limit[s.level[10]]*health(s,10)):100000;
 export const tradeLeft=s=>s.hp?Math.max(0,s.level[10]-s.traded):Math.max(0,rules.actions-s.used);
 export const windowSize=s=>s.hp?frontier.turns:rules.windowTurns;
+
+// Stable IDs. Zero is basic construction, never a discovery.
+export const curriculum={
+  duration:[0,5,6,9,10,8,10,10,11,11,11,11,11,12,13,18,9,10,20],
+  materialFactor:.45,
+  finale:18, finalFaith:1
+};
+studies.push({name:'Koorzang en liturgie',cost:{0:20,1:10},requires:[12,15,16,17],era:3});
+export const studyCount=s=>s.academy?studies.length:s.hp?18:16;
+export const sealLabel=(s,i)=>s.academy?seals[i].replace('handel, ','').replace('jacht en ',''):seals[i];

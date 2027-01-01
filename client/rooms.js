@@ -67,7 +67,7 @@ async function resumeSaved() {
 function connect(data,next) {
   closeView();
   credentials=next;
-  page='map';
+  page='village';
   failures=0;
   apply(data);
   locate();
@@ -97,10 +97,10 @@ function friends() {
     <small>Deel deze code met je vrienden. Bewaar je privécode voor herstel.</small><br>${button('copy:0','Wereldcode kopiëren')} ${button('codes','Privécode bewaren')}</section>
     <details><summary>Dorp voorbereiden · ${esc(game.name)}</summary>
     <label>Dorpsnaam<input id="prepName" maxlength="24" value="${esc(game.name)}"></label>
-    <label>Dorpszegel<select id="prepSeal">${options(seals,game.seal)}</select></label>
+    <label>Dorpszegel<select id="prepSeal">${options(seals.map((_,i)=>sealLabel(game,i)),game.seal)}</select></label>
     ${btn('prepare','Dorp opslaan')}</details>`:'';
   return end+lobbyPanel+(solo?button('online','Online spelen'):inLobby()?'':button('codes','Wereldcode en herstel'))+
-    '<p>'+world.mods.map(i=>modifiers[i-1]).join(' · ')+'</p>'+
+    '<p>'+world.mods.map(i=>game.academy?modifiers[i-1].replace(' en handelskennis',''):modifiers[i-1]).join(' · ')+'</p>'+
     '<div id="playerList">'+playerRows()+'</div>';
 }
 
@@ -130,7 +130,7 @@ async function poll() {
       notify('Het spel is gestart. Je eerste beurt staat klaar.');
     } else if (view==='friends' && $('playerList') && !ended()) {
       $('playerList').innerHTML=playerRows();
-    } else if (['friends','detail','bonus','relics','research'].includes(view)) show(view,sub,true);
+    } else if (['friends','detail','research'].includes(view)) show(view,sub,true);
     if (ended()) show('friends');
   } catch (error) {
     if (!busy && !solo && credentials===current && session===snapshot) {

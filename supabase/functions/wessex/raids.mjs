@@ -26,19 +26,23 @@ export function hire(w,me,a,rng) {
   if (!Number.isInteger(k)||k<0||k>3||!Number.isInteger(a.id)||!target||!acting(target)||a.id===me)
     throw Error('Ongeldig doel of opdracht.');
   const period=raidPeriod(s);
-  if (!s.level[18]||s.level[18]<3||s.hired===period||!s.open||s.turn+frontier.turns-(s.pace?.played||0)>=200)
+  if (!s.level[18]||s.level[18]<3||s.hired===period||!s.open)
     throw Error('Inhuur is nu niet beschikbaar.');
   const cost=hirePrice(s,k);
   if (a.cost!==cost||s.stock[13]<cost) throw Error('Controleer de prijs en je rijkdom.');
   const dest=target.s;
   if (k===1&&!dest.displays.some(d=>!s.history.includes(d.id))) throw Error('Geen geschikt voorwerp.');
-  const gang=freeGang(w,dest,period+1,rng);
+  const due=dest.turn+1+Number(dest.open||occupied(dest));
+  if(due>200)throw Error('Dit dorp heeft geen volgende beurt meer.');
+  const arrival=Math.floor((due-1)/frontier.turns);
+  const gang=freeGang(w,dest,arrival,rng);
   if (gang===undefined) throw Error('Geen groep beschikbaar voor dit dorp.');
+  const before=s.stock.slice();
   s.stock[13]-=cost;
   s.hired=period;
-  dest.visits[gang]=period+1;
-  dest.raids.push({id:period+'-'+gang,period:period+1,gang,from:me,k,cost});
-  record(s,frontier.gangs[gang]+' vertrekt naar '+dest.name+' · '+cost+' rijkdom.');
+  dest.visits[gang]=arrival;
+  dest.raids.push({id:period+'-'+gang,period:arrival,gang,from:me,k,cost,due});
+  record(s,frontier.gangs[gang]+' vertrekt naar '+dest.name+' · '+cost+' rijkdom.',before);
 }
 
 export function cancelOrders(w,id) {
@@ -48,8 +52,9 @@ export function cancelOrders(w,id) {
       if(o.from!==id&&to!==id)return true;
       if(o.from!=null&&to===id&&acting(w.players[o.from])) {
         const sender=w.players[o.from].s;
+        const before=sender.stock.slice();
         sender.stock[13]+=o.cost;
-        notice(sender,'Opdracht vervallen','Doel vertrokken. Je inzet is teruggestort.');
+        notice(sender,'Opdracht vervallen','Doel vertrokken. Je inzet is teruggestort.',before);
       }
       return false;
     });
@@ -132,32 +137,27 @@ export function settle(w,s,choice,rng){
   const asker=o.from==null?null:w.players[o.from].s;
   const price=tribute(s),able=s.level[18]>=2&&canPay(s,price);
   if(choice.pay===true&&!able)throw Error('Afkopen is niet mogelijk.');
+  const before=s.stock.slice(), paidBy=asker?.stock.slice();
   const paid=able&&choice.pay!==false;
   const msg=[];
   if(paid){
     for(const [i,n] of Object.entries(price))s.stock[i]-=n;
     msg.push(price[0]+' hout en '+price[1]+' steen betaald');
   }
-  if(!paid&&o.from==null&&o.due>s.turn+1){
-    s.deferred={...o,active:true};
-    s.raids=s.raids.filter(x=>x!==o);
-    notice(s,'Inval op beurt '+o.due,frontier.gangs[o.gang]+' nadert je dorp.');
-    return;
-  }
   const ok=!paid&&executeJob(s,asker,o.k,rng,msg);
   if(!ok&&!paid&&asker&&o.k>=2)asker.stock[15]-=1;
   const outcome=paid?'Afgekocht':ok?'Inval geslaagd':'Inval mislukt';
   const label=frontier.gangs[o.gang]+' · '+frontier.jobs[o.k];
-  notice(s,outcome,label+(o.by?' · '+o.by:'')+' · '+(msg.join(', ')||'Geen buit.'));
-  if(asker)notice(asker,outcome,s.name+' · '+label+' · '+(ok?(o.k===0?'Helft ontvangen. ':'')+msg.join(', '):!paid&&o.k>=2?'−1 aanzien':'Geen beloning'));
+  notice(s,outcome,label+(o.by?' · '+o.by:'')+' · '+(msg.join(', ')||'Geen buit.'),before);
+  if(asker)notice(asker,outcome,s.name+' · '+label+' · '+(ok?(o.k===0?'Helft ontvangen. ':'')+msg.join(', '):!paid&&o.k>=2?'−1 aanzien':'Geen beloning'),paidBy);
   s.raids=s.raids.filter(x=>x!==o);
   if(asker?.stock[15]>=50)w.sprint=true;
 }
 
 export function arrivals(w,s,rng){
   const period=raidPeriod(s);
-  const due=s.raids.filter(o=>o.period===period);
-  if(s.turn+frontier.turns>=s.nextRaid&&s.nextRaid<=200){
+  const due=s.raids.filter(o=>o.due<=s.turn+1);
+  if(s.turn+1>=s.nextRaid&&s.nextRaid<=200){
     const gang=due.length?undefined:freeGang(w,s,period,rng);
     if(gang!==undefined){
       s.visits[gang]=period;
@@ -166,9 +166,10 @@ export function arrivals(w,s,rng){
     }
     if(due.length)s.nextRaid+=5+Math.floor(rng()*3);
   }
+  if(due.length&&s.raidGuide==='waiting')s.raidGuide='pending';
   for(const o of due){
     o.active=true;
     if(s.level[18]>=3&&o.from!=null)o.by=w.players[o.from].s.name;
   }
-  while(occupied(s)&&s.level[18]<2)settle(w,s,{id:unresolved(s).id,pay:false},rng);
+  while(occupied(s)&&(s.level[18]<2||unresolved(s).accepted))settle(w,s,{id:unresolved(s).id,pay:false},rng);
 }

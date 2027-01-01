@@ -29,9 +29,9 @@ function turnBar() {
   const research=next.op==='learn'?next.id:learn[0];
   const toBuild='detail:'+construction, toLearn='study:'+research;
   const links=[shortcut('bonus','crown','Aan het hof'+(gifts?' · '+gifts+' beschikbaar':''),gifts)];
-  if (game.hp&&!inLobby()) links.unshift(shortcut('sheriff','shield','Rovers en gerechtshof',game.raids.filter(o=>o.active).length));
+  if (game.hp&&!inLobby()) links.unshift(shortcut('sheriff','shield',game.level[18]?'Rovers en gerechtshof':'Sheriff nog niet beschikbaar · Bekijk de vereisten',game.raids.filter(o=>o.active).length));
   if (waiting) links.push(shortcut('relics','star','Onthul een voorwerp',waiting));
-  if (build.length) links.push(shortcut(toBuild,'build','Bouwen · '+buildingTitle(construction,game.level[construction]+1),build.length));
+  if (build.length) links.push(shortcut('buildings','build','Gebouwen · '+build.length+' bouwmogelijkheden',build.length));
   if (learn.length) links.push(shortcut(toLearn,'book','Onderzoeken · '+studies[research].name,learn.length));
   if (trade) links.push(shortcut('trade','trade','Handel · verkopen of ruilen'));
   if (visit) links.push(shortcut('village','village','Bedevaart beschikbaar'));

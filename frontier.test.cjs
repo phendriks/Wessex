@@ -35,7 +35,7 @@ module.exports=async function frontierTests(){
   assert.deepEqual(idle.days,{});assert.equal(idle.favor,0);
   const original=structuredClone(w);
   assert(!advanceFrontier(w,T,quiet));assert.deepEqual(w,original);
-  assert.equal(idle.deferred.due,6);
+  assert.equal(idle.nextRaid,6);assert.equal(idle.raidGuide,'waiting');
   send(w,0,{op:'next'});send(w,0,{op:'next'});
   assert(s.log.some(row=>row.message.includes('geroofd')));
   advanceFrontier(w,5*T,quiet);
@@ -74,7 +74,8 @@ module.exports=async function frontierTests(){
   assert.throws(()=>attack(a,1));assert.throws(()=>attack(a,4));
   const dest=a.players[0].s;
   assert(!unresolved(dest));dest.level[18]=2;
-  advanceFrontier(a,T,quiet);
+  send(a,0,{op:'next'});
+  assert.equal(dest.turn,1);assert(!dest.open);
   assert.equal(dest.raids.length,3);
   const view=publicView(a,0,'test',T,{});
   assert(!JSON.stringify(view.state.raids).includes('from'));
@@ -84,7 +85,7 @@ module.exports=async function frontierTests(){
   send(a,0,{op:'answer',id:dest.raids[0].id,pay:false});
   assert(dest.notices[0].title.includes('mislukt'));
   dest.stock[0]=16;dest.stock[1]=8;
-  advanceFrontier(a,2*T,quiet);
+  advanceFrontier(a,T,quiet);
   assert(dest.notices.filter(n=>n.title==='Afgekocht').length===1);
   assert.throws(()=>attack(a,4));
   advanceFrontier(a,3*T,quiet);
@@ -93,7 +94,7 @@ module.exports=async function frontierTests(){
   const b=room();rich(b);
   const [v,u]=b.players.map(p=>p.s);
   v.history=[1];v.finds=[1];v.displays=[{id:1,hp:3,spot:1}];v.stock[15]=.75;
-  attack(b,1,1);advanceFrontier(b,T,quiet);
+  attack(b,1,1);send(b,0,{op:'next'});
   assert.equal(unresolved(v).by,u.name);
   const before=v.stock[15];
   send(b,0,{op:'answer',id:unresolved(v).id,pay:false},()=>0);

@@ -1,15 +1,21 @@
 // Rejection sampling for a fixed Poisson disk layout. Keep the coast free.
 function stream(seed){return ()=>((seed=seed*16807%2147483647)/2147483647)}
-export const plane=[2440,1110],home=[945,505];
+// The terrain is drawn in artwork coordinates. Only distances between
+// landmarks scale up. Village radii and the neutral tile stay in world units.
+const mapSpacing=2;
+export const mapPoint=([x,y])=>[x*mapSpacing,y*mapSpacing];
+export const plane=mapPoint([2440,1110]);
+const origin=[945,505];
+export const home=mapPoint(origin);
 function scatter(){
- let rng=stream(2275),pts=[home];
+ let rng=stream(2275),pts=[origin];
  for(let k=0;k<20000&&pts.length<20;k++){
   let x=135+rng()*2170,y=120+rng()*825;
   if(y>Math.min(945,1170-.205*x)||pts.some(([a,b])=>Math.hypot(a-x,b-y)<254))continue;
   pts.push([x,y])
  }
  if(pts.length<20)throw Error('Kaart is te klein');
- return pts.sort(([a,b],[x,y])=>Math.hypot(a-home[0],b-home[1])-Math.hypot(x-home[0],y-home[1]))
+ return pts.map(mapPoint).sort(([a,b],[x,y])=>Math.hypot(a-home[0],b-home[1])-Math.hypot(x-home[0],y-home[1]))
 }
 export const slots=scatter();
 

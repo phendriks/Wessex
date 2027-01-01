@@ -1,10 +1,10 @@
 const roman=['–','I','II','III','IV'];
-const tabs=['map','village','book','trade','log'];
+const tabs=['village','map','book'];
 const visibleBuildings=()=>buildings.slice(0,game.level.length);
-const visibleStudies=()=>studies.slice(0,game.hp?18:16);
+const visibleStudies=()=>studies.slice(0,studyCount(game));
 const marketBlocked=()=>ended()||!game.open||!tradeLeft(game)||occupied(game);
-const canTrade=()=>game.learned.includes(8) && game.level[10]>0;
-let page='map';
+const canTrade=()=>game.level[10]>0;
+let page='village';
 const compactNames=['Houtkamp','Groeve','Akkers','Hoeve','Jachthut','Burgerhuis','Mijn','Kleiput','Bakoven','Weide','Handelspost','Kapel','Bronsoven','Wolfoven','Pastorie','Kerk','Landhuis','Kathedraal','Gerechtshof','Rentmeester'];
 const tip=text=>`data-tip="${esc(text)}" aria-label="${esc(text)}"`;
 const shortage=q=>Object.entries(q.cost).map(([key,n])=>{
@@ -52,9 +52,8 @@ function buildingArt(id) {
 }
 
 function navigation() {
-  if (page==='trade' && !canTrade()) page='map';
   document.title='Wessex · '+titles[page];
-  $('menu').innerHTML=tabs.filter(k=>k!=='trade'||canTrade()).map(k=>
+  $('menu').innerHTML=tabs.map(k=>
     `<button data-do="${k}" ${k===page?'aria-current="page"':''}>${icon(k,17)}${titles[k]}</button>`).join('');
 }
 
@@ -90,10 +89,22 @@ function statusBar() {
     ${icon('people',20)}<span><small>Inwoners</small><b>${game.pop}</b></span>
     <span class="classes">${[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>`<span>${namesPopulation[i]} <b>${n}</b></span>`).join('')}</span></button>`;
 }
-function inspectStock() {
-  $('stock').scrollLeft=0;
-  $('stock').focus();
-  $('stock').animate([{background:'#f6dea4'},{background:'transparent'}],700);
+function highlightOverview(id) {
+  closeView();
+  if (id==='buildingList'){
+    railState.tradeOpen=false;
+    if($('rail').hidden)navigate('village');else drawLeftRail();
+  }
+  const box=$(id);
+  if (id==='stock') box.scrollLeft=0;
+  else {
+    const ready=box.querySelector('.ready')||box.querySelector('.plot');
+    ready?.scrollIntoView({block:'nearest',inline:'nearest'});
+  }
+  box.focus({preventScroll:true});
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const glow={backgroundColor:'#f6dea4',outline:'2px solid #bc812a'};
+  box.animate(reduced?[glow,glow]:[glow,{backgroundColor:'transparent',outline:'2px solid transparent'}],700);
 }
 
 function buildTile(b,id) {
@@ -111,37 +122,81 @@ function buildTile(b,id) {
     ${ready?'<i>+</i>':q?.lock?icon('lock',11):''}</button>`;
 }
 
-function sidebar() {
+function studySummary() {
   const focus=visibleStudies().map((t,id)=>({t,id,q:quote(world,game,'learn',id)}))
     .filter(x=>x.q&&!x.t.requires.some(key=>!game.learned.includes(key)))
     .sort((a,b)=>Number(b.q.ready)-Number(a.q.ready)||a.id-b.id).slice(0,3);
-  const known=game.learned.length-1;
+  const known=game.learned.length-1,active=game.academy?.active;
   return `<div class="railTitle"><h2>${icon('book',18)} Kennis</h2><button data-do="book">${known}/${visibleStudies().length-1} ${icon('arrow',15)}</button></div>
     <div class="progress"><i style="width:${100*known/(visibleStudies().length-1)}%"></i></div>
-    <div class="research">${focus.map(({t,id,q})=>`<button data-do="book:${id}" ${tip(t.name+'\n'+shortage(q)+'\n'+reason(q))}>
-    ${glyph(id)}<span>${t.name}</span><small>${q.lock?'Tijdperk '+roman[t.era+1]:q.ready&&!unavailable()?'Klaar':'Bekijken'}</small></button>`).join('')||'Alle kennis ontdekt'}</div>
-    <div class="railTitle"><h2>${icon('build',18)} Gebouwen</h2><small>${game.level.filter(Boolean).length}/${game.level.length}</small></div>
+    <div class="research">${active?researchProgress():focus.map(({t,id,q})=>`<button data-do="book:${id}" ${tip(t.name+'\n'+shortage(q)+'\n'+reason(q))}>
+    ${glyph(id)}<span>${t.name}</span><small>${q.lock?'Tijdperk '+roman[t.era+1]:q.ready&&!unavailable()?'Klaar':'Bekijken'}</small></button>`).join('')||'Alle kennis ontdekt'}</div>`;
+}
+function sidebar(){
+  return `<section id="buildingList" tabindex="-1" aria-label="Gebouwen">
     <div class="plots">${visibleBuildings().map(buildTile).join('')}</div>
-    <div class="railNote">+ Bouwen of verbeteren · 1 actie</div>`;
+    <div class="railNote">+ Bouwen of verbeteren · 1 actie</div></section>`;
 }
 
-function standings() {
-  const rows=solo?[{name:game.name,fame:game.stock[15],id:0}]:[...roster];
-  return `<button class="spread" data-do="friends"><strong>Ranglijst</strong><small>Aanzien</small></button>
-    <ol>${rows.sort((a,b)=>b.fame-a.fame||a.id-b.id).map((r,i)=>
-    `<li class="${r.id===me?'self':''}"><span>${i+1}</span><span>${esc(r.name)}</span><b>${fmt(r.fame)}</b></li>`).join('')}</ol>`;
+const rankLimit=5;
+const railState={room:null,expanded:false,tradeOpen:false,draft:null,right:'bonus',mobileOpen:false};
+const railTab=(op,label,on)=>'<button data-do="'+op+'" aria-pressed="'+on+'">'+label+'</button>';
+function drawLeftRail(same=true){
+  if(!canTrade())railState.tradeOpen=false;
+  const trade=railState.tradeOpen;
+  $('studySummary').innerHTML=studySummary();
+  $('leftTabs').innerHTML=railTab('buildings',icon('build',15)+' Gebouwen',!trade)+
+    (canTrade()?railTab('trade',icon('trade',15)+' Handel',trade):'');
+  $('buildPane').hidden=trade;
+  if(!trade)$('buildPane').innerHTML=sidebar();
+  drawTrade(same);
 }
+function drawCouncil(){
+  const right=railState.right,box=$('councilBody');
+  const top=box.dataset.tab===right?box.scrollTop:0;
+  $('rightTabs').innerHTML=railTab('bonus',icon('crown',15)+' Aan het hof',right==='bonus')+
+    (game.hp?railTab('sheriff',icon('shield',15)+' Rovers',right==='sheriff'):'');
+  box.dataset.tab=right;
+  $('council').classList.toggle('expanded',railState.mobileOpen);
+  box.innerHTML=right==='bonus'?rewards():sheriffPanel();
+  box.scrollTop=top;
+}
+function drawStandings(){
+  const rows=solo?[{name:game.name,fame:game.stock[15],id:0}]:[...roster];
+  rows.sort((a,b)=>b.fame-a.fame||a.id-b.id);
+  if(rows.length<=rankLimit)railState.expanded=false;
+  const visible=railState.expanded?rows:rows.slice(0,rankLimit);
+  const rank=$('ranking'), top=$('scores')?.scrollTop||0, left=$('scores')?.scrollLeft||0;
+  const expand=rows.length>rankLimit?
+    `<button data-do="toggleRank" aria-controls="scores" aria-expanded="${railState.expanded}">${railState.expanded?'Toon top '+rankLimit:'Toon alle '+rows.length}</button>`:'';
+  rank.innerHTML=`<button class="spread" data-do="friends" title="Spelers bekijken"><strong>Ranglijst</strong><small>Aanzien</small></button>
+    <ol id="scores">${visible.map((r,i)=>
+    `<li class="${r.id===me?'self':''}"><span>${i+1}</span><span title="${esc(r.name)}">${esc(r.name)}</span><b>${fmt(r.fame)}</b></li>`).join('')}</ol>${expand}`;
+  $('scores').scrollTop=top;
+  $('scores').scrollLeft=left;
+}
+function drawRightRail(){
+  const room=windowKey();
+  const same=room===railState.room;
+  if(!same)Object.assign(railState,{room,expanded:false,tradeOpen:false,draft:null,right:"bonus",mobileOpen:false});
+  drawStandings();
+  drawLeftRail(same);
+  drawCouncil();
+  drawJournal(same);
+}
+
 function navigate(key,id=0) {
-  if (key==='trade'&&!canTrade()) return notify('Onderzoek Handel & muntslag en bouw een handelspost.');
   pause();
   closeView();
   page=key;
   paint();
   $('screen').scrollTop=0;
+  if(key==='book')id=id||game.academy?.last||game.learned.at(-1)||game.academy?.active?.id||1;
   if (key==='book' && id) {
     const node=$('study-'+id);
     node?.focus({preventScroll:true});
     node?.scrollIntoView({block:'nearest',inline:'center'});
+    info.hidden=true;
   }
 }
 
@@ -152,33 +207,18 @@ function drawPage() {
   $('screen').hidden=map;
   $('map').hidden=$('zoom').hidden=!map;
   $('rail').hidden=!(map||village);
-  $('controls').hidden=!map;
-  if (map||village) {
-    const scroll=$('rail').scrollTop;
-    const offset=document.querySelector('.plots')?.scrollLeft||0;
-    $('rail').innerHTML=sidebar();
-    $('rail').scrollTop=scroll;
-    document.querySelector('.plots').scrollLeft=offset;
-  }
-  const rank=$('ranking');
-  const top=rank.scrollTop,left=rank.scrollLeft;
-  rank.innerHTML=standings();
-  rank.scrollTop=top;
-  rank.scrollLeft=left;
+  $('controls').hidden=!(map||village);
+  drawRightRail();
   if (map) {
+    const first=!$('land').style.width;
     mapDraw();
+    if(first)locate();
     return;
   }
   const screen=$('screen'), scroll=screen.scrollTop, sideways=$('branches')?.scrollLeft||0;
-  const draft=page==='trade'&&$('give')&&screen.dataset.room===(solo?'solo':session.room)?tradeDraft():null;
-  screen.dataset.room=solo?'solo':session.room;
   const active=document.activeElement?.id;
   screen.innerHTML=`<div class="pageHead"><h1>${icon(page,21)} ${titles[page]}</h1><span>${esc(game.name)} · ${stages[phase(game)]}</span></div>`+
-    ({village:settlement,book:knowledge,trade:marketView,log:chronicle})[page]();
-  if (page==='trade') {
-    if (draft) for (const [k,v] of Object.entries(draft)) $(k).value=v;
-    tradeInput(draft?null:{target:$('give')});
-  }
+    ({village:settlement,book:knowledge})[page]();
   if ($('branches')) $('branches').scrollLeft=sideways;
   screen.scrollTop=scroll;
   if (active && screen.contains($(active))) $(active).focus({preventScroll:true});

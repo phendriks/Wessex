@@ -41,9 +41,10 @@ function grant(w,s,source,rng) {
   if (s.hp) s.history.push(id);
   s.displays.push({id,spot,turn:turnNumber(s),source,...(s.hp?{hp:4,origin:w.players.findIndex(p=>p.s===s)}:{})});
   // A collectible always awards exactly one point, independent of world modifiers.
+  const before=s.stock.slice();
   s.stock[15]+=1;
   if (s.stock[15]>=50) w.sprint=true;
-  record(s,'Voorwerp #'+id+' geplaatst in Dorp · +1 aanzien.');
+  record(s,'Voorwerp #'+id+' geplaatst in Dorp · +1 aanzien.',before);
   return id;
 }
 

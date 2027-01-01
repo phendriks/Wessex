@@ -94,7 +94,7 @@ function mapDraw(){
   const limit=territory(s.id,all);
   regions.push(boundary(s.id,x,y,r,limit,world.seed,scale));
   const title=esc(s.name)+' · '+stages[n]+(s.pop?' · '+s.pop+' bewoners':'');
-  pins+=`<button class="pin ${mine?'mine':'neighbour'}" data-do="${mine?'village':solo?'atlas':'friends'}" style="${where(x,y)};--size:${Math.max(scale<.4?18:22,32*scale)}px" title="${title}" aria-label="${title}">${town(n,s.id)}<span class="label"><strong>${esc(s.name)}</strong></span></button>`;
+  pins+=`<button class="pin ${mine?'mine':'neighbour'}" data-do="${mine?'village':solo?'buildings':'friends'}" style="${where(x,y)};--size:${Math.max(scale<.155?14:20,32*scale)}px" title="${title}" aria-label="${title}">${town(n,s.id)}<span class="label"><strong>${esc(s.name)}</strong></span></button>`;
   if(scale>=.72){
    let plots=district(s.id);
    s.level.forEach((v,i)=>{
@@ -104,7 +104,7 @@ function mapDraw(){
     const reach=limit(a/radius,b/radius,r)*.67;
     a*=reach/radius;
     b*=reach/radius;
-    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'atlas':'friends'}" title="${v?benefit(i,v):buildings[i].name+' · puin'}" style="${where(x+a,y+b)};--size:${20*scale}px">${v?buildingArt(i):rubbleArt()}${battery(s.hp?.[i])}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
+    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'buildings':'friends'}" title="${v?benefit(i,v):buildings[i].name+' · puin'}" style="${where(x+a,y+b)};--size:${20*scale}px">${v?buildingArt(i):rubbleArt()}${battery(s.hp?.[i])}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
    })
   }
   if(scale>=.72)[[-94,-22],[96,12],[39,-86],[-47,82]].forEach(([a,b],i)=>{
@@ -113,11 +113,11 @@ function mapDraw(){
     const reach=limit(a/length,b/length,r)*.82;
     a*=reach/length;
     b*=reach/length;
-    pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="${mine?'detail:'+id:solo?'atlas':'friends'}" title="${benefit(id,s.level[id])}">${art(i+2)}</button>`
+    pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="${mine?'detail:'+id:solo?'buildings':'friends'}" title="${benefit(id,s.level[id])}">${art(i+2)}</button>`
   });
  }
- $('pins').classList.toggle('distant',scale<.76);
- $('pins').classList.toggle('tiny',scale<.4);
+ $('pins').classList.toggle('distant',scale<.46);
+ $('pins').classList.toggle('tiny',scale<.155);
  $('pins').innerHTML=pins;
  drawBorders(regions);
  if(game.hp) drawGangs();
@@ -129,12 +129,20 @@ function position(){
  dx=clamp(dx,-a,a);dy=clamp(dy,-b,b);
  Object.assign($('land').style,{marginLeft:dx+'px',marginTop:dy+'px'});
 }
-function locate(){let [x,y]=point(...slots[me]);dx=ox-x;dy=oy-y;position()}
-function zoom(f){let k=scale;scale=clamp(k*f,.14,3);dx*=scale/k;dy*=scale/k;mapDraw()}
+function sideSpace(){
+ return matchMedia('(min-width:1051px)').matches ? $('rightRail').offsetWidth+24 : 0;
+}
+function locate(){
+ const [x,y]=point(...slots[me]);
+ dx=ox-x-sideSpace()/2;dy=oy-y;
+ position();
+}
+function zoom(f){let k=scale;scale=clamp(k*f,Math.min(.08,$('map').clientWidth/plane[0]),3);dx*=scale/k;dy*=scale/k;mapDraw()}
 function overview(){
  if(solo)preview=true;
- scale=Math.min($('map').clientWidth/plane[0],Math.max(120,$('map').clientHeight-146)/plane[1]);
- mapDraw();dx=dy=0;position();
+ const side=sideSpace();
+ scale=Math.min(($('map').clientWidth-side)/plane[0],Math.max(80,$('map').clientHeight-100)/plane[1]);
+ dx=-side/2;dy=-17;mapDraw();
  if(solo)notify('Voorbeeld · jouw dorp en 19 gesimuleerde buren')
 }
 
@@ -143,12 +151,14 @@ $('map').onpointerdown=e=>{skipClick=false;if(e.button===0)pan=[e.clientX,e.clie
 window.addEventListener('pointermove',e=>{if(!pan)return;let x=e.clientX-pan[0],y=e.clientY-pan[1];if(Math.abs(x)+Math.abs(y)>5)skipClick=true;if(skipClick){dx=pan[2]+x;dy=pan[3]+y;position()}});
 for(let k of ['pointerup','pointercancel','blur'])window.addEventListener(k,()=>{pan=null});
 $('map').onwheel=e=>{e.preventDefault();zoom(e.deltaY<0?1.12:1/1.12)};
-window.addEventListener('resize',()=>{if(page!=='map')return;mapDraw();if(scale>.6)locate()});
+window.addEventListener('resize',()=>{if(page!=='map')return;mapDraw();if(preview&&scale<.5)overview();else if(scale>.6)locate()});
 const info=document.createElement('div');
 info.id='mapInfo';info.hidden=true;document.body.appendChild(info);
 function describe(e){
  const target=e.target.closest('#legend button[title],#pins button[title],[data-tip]');
- if(!target||pan||e.pointerType==='touch'||$('panel').open){info.hidden=true;return}
+ if(!target||pan||e.pointerType==='touch'||($('panel').open&&!$('panel').contains(target))){info.hidden=true;return}
+ const host=$('panel').open?$('panel'):document.body;
+ if(info.parentElement!==host)host.append(info);
  info.textContent=target.dataset.tip||target.title;info.hidden=false;
  const box=target.getBoundingClientRect();
  info.style.left=clamp(box.x+(box.width-info.offsetWidth)/2,8,innerWidth-info.offsetWidth-8)+'px';

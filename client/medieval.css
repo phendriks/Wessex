@@ -1,8 +1,5 @@
 #content input:not([type=checkbox]),#content select{padding:9px;border:1px solid var(--line);border-radius:3px;max-width:100%;width:100%;background:#fffef8;color:var(--ink);margin:5px 0 12px}
 #content label{display:block;margin:7px 0}#content .row>*{min-width:0}#content input[type=number]{max-width:80px}
 #content .secondary{margin:3px}#content #alert:empty{display:none}#content #alert{padding:9px;background:#efe9cf}
-#content .collection{display:grid;grid-template-columns:repeat(auto-fit,minmax(88px,1fr));gap:7px}
-.collection button{display:grid;justify-items:center;align-content:start;padding:5px;line-height:1.25}
-.collection button:disabled{opacity:.72}.collection button:enabled{background:#e2e7d4}
 .relic{display:inline-block;width:var(--size,56px);height:var(--size,56px);background-image:url("@fluff_spritesheet.png@");background-size:1000% 1000%;image-rendering:pixelated}
 #content .row{flex-wrap:wrap}#content .row select{width:auto}#content details{margin-bottom:14px}#clock{font:12px var(--mono)}

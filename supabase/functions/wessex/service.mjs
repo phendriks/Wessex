@@ -13,15 +13,13 @@ export function publicView(w,me,room,now,account) {
   if(s.hp){
     state.raids=s.raids.filter(o=>o.active).map(({id,gang,k,by,active})=>({id,gang,k,by,active}));
     state.routes=s.raids.map(o=>o.gang);
-    if(s.deferred)state.routes.push(s.deferred.gang);
-    delete state.deferred;
     delete state.visits;
   }
   return {
     host:hostId(w),lobby:lobby(w),revision:w.rev??0,
     reset:start===null?null:start+(period+1)*rules.windowMs,
     room,me,seq,now,state,linked:!!uid, ...account,
-    world:{version:s.hp?3:2,start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
+    world:{version:s.academy?4:s.hp?3:2,start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
     balance:available(w,s,now),day:dayAt(w,start===null?0:now),offers:w.offers.map(o=>({...o,paused:occupied(w.players[o.from].s)||o.amount>tradeMax(w.players[o.from].s)})),
     roster:w.players.map(({s},id)=>({
       id,hp:s.hp,ruins:s.ruins,strikes:s.pace.strikes,removed:!!s.pace.removed,name:s.name,pop:population(s),turn:turnNumber(s),level:s.level,slots:s.slots,fame:s.stock[15]
@@ -49,7 +47,9 @@ export async function handle(a,uid,rpc,now=Date.now()) {
   // Public wake-up only advances a due clock. No caller-supplied time or game data is returned.
   if(a.op==='tick'){
     const {world}=await rpc('wx_read',{code_in:room,user_in:null});
-    if(world?.players[0]?.s.hp&&advanceFrontier(world,now,random)){
+    if(world?.players[0]?.s.hp){
+      const migrated=migrateTurns(world);
+      if(!advanceFrontier(world,now,random)&&!migrated)return {ok:true};
       await rpc('wx_commit',{code_in:room,doc:world});
     }
     return {ok:true};
@@ -64,13 +64,14 @@ export async function handle(a,uid,rpc,now=Date.now()) {
       check(a.op==='create','Wereld niet gevonden.');
       w=createWorld(now,Math.floor(random()*1000000),a.mods,xp);
     }
-    w.version=(data.world?w.players[0]?.s.hp:a.version===3)?3:2;
+    w.version=data.world?(w.players[0].s.academy?4:w.players[0].s.hp?3:2):
+      a.version===4?4:a.version===3?3:2;
     let me=w.players.findIndex(p=>p.key===key);
     if (w.players.some(p=>p.s.blocked?.includes(key))) throw Error('Je bent door de host verwijderd.');
     const entering=['create','join'].includes(a.op);
     check(me>=0 || (entering && (a.op==='join' || !data.world)),'Wereldcode of privécode klopt niet.');
     const migrated=migrateTurns(w);
-    let changed=(w.version===3?advanceFrontier(w,now,random):advance(w,now))||migrated;
+    let changed=(w.version>=3?advanceFrontier(w,now,random):advance(w,now))||migrated;
     const commit=async()=>{
       if (!await rpc('wx_commit',{code_in:room,doc:w})) return false;
       w.rev=(w.rev??-1)+1;

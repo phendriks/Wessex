@@ -66,12 +66,26 @@ main{display:flex;background:#f7f6ef}
 .plot .town,.lot .town{--size:inherit}
 
 .chapel{width:var(--size,45px);height:var(--size,45px);vertical-align:middle;display:inline-block}
-#ranking{position:absolute;right:16px;top:15px;z-index:2;background:#fffef7f7;border:1px solid #b8bca9;box-shadow:0 2px 5px #53513a12;border-radius:4px;width:210px;max-height:calc(100% - 88px);overflow:auto;scrollbar-width:thin}
-#ranking button{position:sticky;top:0;width:100%;background:#fffef7;padding:9px 11px;border-bottom:1px solid var(--edge)}
+/* Keep the player list and market in the same column on every page. */
+:root{--side-width:clamp(235px,18vw,276px)}
+#rightRail{position:absolute;right:14px;top:14px;bottom:14px;width:var(--side-width);z-index:2;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+main[data-page="map"] #rightRail{bottom:65px}
+#ranking,#market{background:#fffef7fa;border:1px solid #b8bca9;box-shadow:0 2px 5px #53513a12;border-radius:4px;pointer-events:auto}
+#ranking{display:flex;flex-direction:column;overflow:hidden;flex:none;max-height:100%}
+#rightRail:has(#market:not([hidden])) #ranking{max-height:calc(100% - 55px)}
+#rightRail:has(#market:not([hidden]) [aria-expanded=true]) #ranking{max-height:min(calc(100% - 65px),max(181px,38%))}
+#ranking button[data-do=toggleRank]{padding:4px 8px;font-size:12px;color:#294735;font-weight:600;background:#eff1e6;border-top:1px solid var(--edge);border-bottom:0}
+#buildingList:focus,#stock:focus{outline:none}
+#buildingList{border-radius:3px;outline-offset:3px}
+#buildingList .plot{min-width:0}
+#buildingList .plot small{white-space:normal;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.12}
+#buildingList .plot{height:auto;min-height:calc(var(--size) + 29px);padding:3px 1px}
+#buildingList .plot .battery{top:calc(var(--size) - 3px)}
+#ranking button{flex:none;width:100%;background:#fffef7;padding:7px 10px;border-bottom:1px solid var(--edge)}
 #ranking strong{font:bold 16px Georgia}
 #ranking small{font-size:11px}
-#ranking ol{margin:0;padding:3px;list-style:none}
-#ranking li{display:grid;grid-template-columns:20px 1fr auto;font-size:12px;gap:4px;padding:6px}
+#ranking ol{margin:0;padding:3px;list-style:none;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+#ranking li{display:grid;grid-template-columns:20px minmax(0,1fr) auto;font:12px/16px var(--ui);gap:4px;padding:3px 6px;font-variant-numeric:tabular-nums}
 #ranking li span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .self{background:#e8eddf;color:#244630;font-weight:600}
 /* Pages */
@@ -107,17 +121,26 @@ main{display:flex;background:#f7f6ef}
 .key span{border:1px solid #c5c6b7;padding:3px 8px;border-radius:3px;font-size:12px;background:#edede4}
 .entry{display:grid;grid-template-columns:80px 1fr;align-items:baseline;padding:5px 10px;border-bottom:1px solid #d5d5c7}
 .entry small{color:#946138;font-weight:600}
-.exchange{border:1px solid var(--edge);background:var(--linen);padding:16px;margin-top:12px;border-radius:4px;overflow:auto}
-.offerRow{display:grid;align-items:center;grid-template-columns:80px minmax(100px,200px) 90px 122px;gap:8px;margin-top:13px}
-.offerRow input,.offerRow select{width:100%;min-width:0;border:1px solid #b3b59f;border-radius:3px;background:#fffef8;padding:8px}
-.exchange table{border-collapse:collapse;width:100%;text-align:left;margin:12px 0}
-.exchange td,.exchange th{padding:8px;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}
+#market{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+#marketToggle{flex:none;display:flex;justify-content:space-between;align-items:center;gap:4px;background:var(--leaf);color:#fffdf3;font-size:12px;padding:9px 10px}
+#marketToggle strong{display:flex;align-items:center;gap:6px;font:bold 16px Georgia}
+#marketBody{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.exchange{font:12px/1.35 var(--ui);padding:9px 10px;overflow-wrap:anywhere}
+.exchange+.exchange,.exchange article{border-top:1px solid var(--edge);margin-top:5px;padding-top:10px}
+.exchange h3{font:bold 16px Georgia}
+.exchange p{margin:4px 0 7px;color:#50594c}
+.exchange p:first-child{margin-top:0}
+.exchange small{display:block;color:#54604f;margin:6px 0;font-size:11px}
+.exchange button{width:100%;font-size:12px;padding:6px}
+.offerRow{display:grid;align-items:center;grid-template-columns:1fr 68px;gap:4px 6px;margin:8px 0 4px}
+.offerRow b{grid-column:1/-1}
+.offerRow input,.offerRow select{width:100%;min-width:0;border:1px solid #b3b59f;border-radius:3px;background:#fffef8;padding:5px}
+.offerRow select:last-child{grid-column:1/-1}
 @media(max-width:1050px){
   .classes{display:none}
   #stock{gap:12px;padding:4px 10px}
   #people{padding:0 10px}
   .epochs{grid-template-columns:repeat(2,1fr)}
-  #ranking{width:174px}
   .lot .caption{font-size:10px}
 }
 @media(max-height:790px) and (min-width:761px){
@@ -151,10 +174,6 @@ main{display:flex;background:#f7f6ef}
   .research button{flex:none;width:auto;font-size:11px;padding:2px 3px;gap:4px}
   .plot{width:61px;flex:none;min-height:53px;height:53px;--size:36px}
   .plot small{font-size:10px}
-  #ranking{width:141px;top:7px;right:7px;max-height:34%}
-  #ranking button,#ranking li{padding:4px 6px}
-  #ranking li{font-size:11px;grid-template-columns:12px 1fr auto}
-  #ranking strong{font-size:13px}
   #zoom{left:7px;bottom:7px}
   #controls{right:7px;bottom:7px;gap:4px}
   #controls button,#zoom button{padding:4px 6px;font-size:11px;height:32px}
@@ -172,10 +191,6 @@ main{display:flex;background:#f7f6ef}
   .villageMap{min-height:330px}
   .lot .caption{font-size:8px;padding:1px}
   .lot .rank{font-size:9px;right:-4px;top:-3px}
-  .offerRow{grid-template-columns:1fr 68px 100px;gap:5px}
-  .offerRow b{grid-column:1/-1}
-  .offerRow .primary,.offerRow .secondary{font-size:12px;padding:8px}
-  .exchange{padding:10px}
 }
 @media(max-height:540px){
   #bar{min-height:33px}

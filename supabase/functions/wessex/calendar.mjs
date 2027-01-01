@@ -1,7 +1,7 @@
 import { frontier, rules } from './catalog.mjs';
 import { lobby, remove } from './online.mjs';
 import { beginTurn, completeTurn, finish } from './world.mjs';
-import { settle, unresolved, arrivals } from './raids.mjs';
+import { settle, unresolved } from './raids.mjs';
 import { record } from './economy.mjs';
 
 // Roll whole worlds forward in a single optimistic transaction. The database
@@ -23,6 +23,8 @@ export function advanceFrontier(w,now,rng) {
       const before=s.turn;
       for(let i=p.played;i<frontier.turns&&s.turn<rules.turns;i++){
         beginTurn(w,s,now,true,rng);
+        while(unresolved(s))settle(w,s,{id:unresolved(s).id},rng);
+        if(!s.open)beginTurn(w,s,now,true,rng);
         completeTurn(w,s,true);
         p.played++;
       }
@@ -37,7 +39,6 @@ export function advanceFrontier(w,now,rng) {
     finish(w);
     if(w.end)break;
     w.batching=true;
-    for(const {s} of live)if(!s.pace.removed)arrivals(w,s,rng);
     for(const {s} of live)if(!s.pace.removed)beginTurn(w,s,now,false,rng);
     delete w.batching;
     finish(w);

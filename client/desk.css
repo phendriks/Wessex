@@ -1,0 +1,65 @@
+/* Persistent village workspace */
+.railTabs{display:flex;gap:3px;border-bottom:1px solid #aeb8a1;margin-bottom:7px}
+.railTabs button{flex:1;display:flex;justify-content:center;align-items:center;gap:4px;padding:8px 3px;color:#535d50;font-weight:600;font-size:13px;border-radius:4px 4px 0 0}
+.railTabs button[aria-pressed=true]{color:white;background:#294537}
+.railTabs button:hover{box-shadow:inset 0 -2px #c3893e}
+#rail .plots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;overflow:visible}
+#buildingList .plot{width:auto;--size:30px;min-height:60px;padding:3px 1px}
+#buildingList .plot small{font-size:10px;-webkit-line-clamp:3}
+#buildingList .plot .battery{top:26px}
+#buildingList .rank{font-size:10px;padding:2px}
+#rail #market{width:100%;margin:0;max-height:none;overflow:visible}
+#marketBody{overflow:visible}
+#council{pointer-events:auto;background:#fffef8;border:1px solid #b8bca9;border-radius:4px;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#rightTabs{margin:0;flex:none}
+#councilBody{padding:9px;font-size:12px;line-height:1.35;overflow:auto}
+#councilBody p{margin:2px 0 6px}
+#councilBody button:not(.jump){padding:6px;margin:5px 0;font-size:12px}
+#councilBody h3{margin-top:8px;font-size:14px}
+#screen .tree{width:1210px;height:391px}
+.node.current,.studyProgress{background:#ffefbd;color:#503b11;border:1px solid #ac803c}
+.node:focus{outline:3px solid #c06b21;outline-offset:1px}
+.studyProgress{display:block;padding:7px 8px;border-radius:4px;font-weight:600;font-size:13px}
+#studySummary .studyProgress{width:100%;white-space:normal}
+#studySummary .research{display:block}
+#branches{overscroll-behavior-x:contain;scrollbar-color:#667959 #ede9d9}
+main[data-page=village] #screen{bottom:53px}
+main[data-page=village] #controls{right:calc(var(--side-width) + 32px);bottom:9px}
+@media(min-width:1051px){
+ #rightRail #ranking,#rightRail:has(#journalToggle[aria-expanded=true]) #ranking{max-height:min(185px,36%)}
+ #rightRail{gap:7px}
+ #rightRail #journalRows{height:clamp(55px,19cqh,145px)}
+ #rightRail:has(#scores li:nth-child(6)) #ranking{max-height:53%}
+}
+@media(max-width:1050px){
+ #council{width:min(270px,95vw);max-height:calc(100% - 85px);flex:none;margin-right:6px;z-index:4}
+ #council:not(.expanded) #councilBody{display:none}
+ #rightTabs button{font-size:12px;padding:6px 3px}
+ #screen,main:not([data-page=map]) #screen{padding-top:43px}
+ main[data-page=village] #controls{right:8px}
+ main[data-page=village] #journal{left:6px;right:auto}
+ main[data-page=village] #journal:has([aria-expanded=true]){bottom:48px}
+ #decisionDeck{bottom:22%}
+}
+@media(max-width:760px){
+ #rail{max-height:30%;overflow:auto}
+ #studySummary{display:none}
+ #leftTabs{position:sticky;top:-5px;background:var(--linen);z-index:4;margin:0}
+ #rail #buildingList .plot{--size:25px;min-height:52px}
+ #buildingList .plot .battery{top:22px}
+ #leftTabs button{padding:5px}
+ .villageMap{min-height:280px}
+ #screen .tree{height:397px}
+}
+
+#decisionDeck .choice[data-card=intro] .choiceBody{padding:9px 12px;font-size:13px;line-height:1.32}
+#decisionDeck .choice[data-card=intro] p{margin:0 0 7px}
+@media(min-width:1051px){
+ #rightRail:has(#scores li:nth-child(6)) #ranking{max-height:min(53%,calc(100% - 210px))}
+}
+@media(max-width:760px){
+ #studySummary:has(.studyProgress){display:block}
+ #studySummary .railTitle,#studySummary .progress{display:none}
+ #studySummary .research{margin:0}
+ #studySummary .studyProgress{padding:4px 6px;font-size:11px}
+}

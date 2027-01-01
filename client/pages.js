@@ -17,12 +17,18 @@ function settlement() {
     <div class="villageStats"><strong>${game.pop} inwoners</strong><span>${demand(world,game)} voedsel per beurt</span>
       <span>${game.hungry?'Voedseltekort · −15% productie':game.stock[2]&&game.stock[4]?'Gevarieerd eten · +25% groei':'Graan en wild versnellen groei'}</span>
       <span>Gunst +${fmt(game.favor/10)}%</span></div>
-    <p>${seals[game.seal]} · ${game.automatic} beurten door de rentmeester</p>
+    <p>${sealLabel(game,game.seal)} · ${game.automatic} beurten door de rentmeester</p>
     ${game.hp?civicControls():''}${pilgrimage()}`;
 }
 
-const positions=[null,[0,1],[0,4],[1,0],[1,4],[1,2],[2,2],[1,1],[2,0],[3,2],[3,3],[3,4],[4,1],[4,2.4],[4,4],[5,3.2],[2,0.95],[3,1]];
-const unlocks=id=>buildings.filter(b=>b.study===id).map(b=>b.name).join(' en ');
+// Prerequisites always point right. Longer edges run between the four rows.
+const positions=[null,[0,0],[0,3],[1,0],[1,3],[1,2],[2,2],[1,1],[2,0],[3,1],[3,2],[2,3],[4,0],[4,2],[4,3],[5,2],[3,0],[2,1],[6,1]];
+function researchProgress(){
+  const job=game.academy?.active;
+  if(!job)return '';
+  return `<button class="studyProgress" data-do="study:${job.id}">${icon('book',15)} ${studies[job.id].name} · nog ${job.left} van ${job.duration} beurten</button>`;
+}
+const unlocks=id=>id===curriculum.finale?'Eenmalig +1 religie':buildings.filter(b=>b.study===id).map(b=>b.name).join(' en ');
 const prerequisitesText=t=>t.requires.map(i=>studies[i].name).join(' en ')||'Geen';
 function knowledge() {
   let edges='',nodes='';
@@ -30,8 +36,9 @@ function knowledge() {
     if (!id) return;
     const [col,row]=positions[id],x=col*174,y=row*97;
     const q=quote(world,game,'learn',id);
-    const status=!q?'done':q.ready&&!unavailable()?'available':'waiting';
-    const label=!q?'Ontdekt':q.lock?icon('lock',12)+' Vereisten':q.ready&&!unavailable()?'Onderzoeken':'Kosten';
+    const current=game.academy?.active?.id===id;
+    const status=current?'current':!q?'done':q.ready&&!unavailable()?'available':'waiting';
+    const label=current?'Nog '+game.academy.active.left+' beurten':!q?'Ontdekt':q.lock?icon('lock',12)+' Vereisten':q.ready&&!unavailable()?'Onderzoeken':'Kosten';
     for (const prior of t.requires) {
       const [a,b]=positions[prior];
       const start=a*174+146,top=b*97+40,end=y+40;
@@ -42,22 +49,51 @@ function knowledge() {
     }
     const help=[t.name,'Opent '+unlocks(id),'Vereist · '+prerequisitesText(t),q?shortage(q):'Ontdekt',q?reason(q):''].filter(Boolean).join('\n');
     nodes+=`<button id="study-${id}" class="node ${status}" style="left:${x}px;top:${y}px" data-do="study:${id}" ${tip(help)}>
-      <span>${glyph(id)} ${roman[t.era+1]} ${!q?icon('check',14):''}</span><b>${t.name}</b><small>${label}</small></button>`;
+      <span>${glyph(id)} ${game.academy?curriculum.duration[id]+' beurten':roman[t.era+1]} ${!q?icon('check',14):''}</span><b>${t.name}</b><small>${label}</small></button>`;
   });
-  return `<div class="epochs">${(game.hp?frontier.phases:ages).map((name,i)=>`<div class="${age(turnNumber(game))===i?'current':''}"><b>${roman[i+1]} · ${name}</b><small>Vanaf beurt ${[1,48,100,152][i]}</small></div>`).join('')}</div>
-    <p>Volg de lijnen van links naar rechts. Kies een technologie voor de kosten en de gebouwen die je vrijspeelt.</p>
-    <div id="branches" tabindex="0" aria-label="Technologieboom"><div class="tree"><svg width="1016" height="470" fill="none" stroke-width="2">${edges}</svg>${nodes}</div></div>
+  return `${game.academy?researchProgress()||'<p>Kies een onderzoek. Je betaalt bij de start en kunt één onderwerp tegelijk onderzoeken.</p>':'<p>Onderzoek volgt de tijdperken van deze wereld.</p>'}
+    <div id="branches" tabindex="0" aria-label="Technologieboom"><div class="tree"><svg width="1205" height="390" fill="none" stroke-width="2">${edges}</svg>${nodes}</div></div>
     <div class="key"><span>Ontdekt</span><span>Beschikbaar</span><span>Vergrendeld</span></div>`;
 }
 function researchDetail(id) {
   const t=studies[id], q=quote(world,game,'learn',id);
-  return `<section><h3>${t.name}</h3><p>Tijdperk ${roman[t.era+1]} · ${(game.hp?frontier.phases:ages)[t.era]}</p>
-    <p>Voorkennis · ${prerequisitesText(t)}</p><p>Opent · ${unlocks(id)}</p>
-    ${q?`<p>${listCost(q.cost)}</p><p>${reason(q)}</p>${btn('learn:'+id,'Onderzoeken · 1 actie','primary',!q.ready||unavailable())}`:
+  const active=game.academy?.active;
+  return `<section><h3>${t.name}</h3><p>${game.academy?curriculum.duration[id]+' beurten · ook bij afwezigheid':'Tijdperk '+roman[t.era+1]}</p>
+    <p>${jump('book:'+id,'Bekijk in de kennisboom')}</p>
+    <p>Voorkennis · ${t.requires.map(studyLink).join(' en ')||'Geen'}</p><p>Opent · ${id===curriculum.finale?unlocks(id):visibleBuildings().flatMap((b,i)=>b.study===id?[buildingLink(i)]:[]).join(' en ')}</p>
+    ${active?.id===id?`<p>Betaald · nog ${active.left} ${active.left===1?'beurt':'beurten'}</p>`:q?`<p>${game.academy?"Bij de start · ":""}${listCost(q.cost)} · ${jump("stock","Voorraad")}</p><p>${active?'Er loopt al onderzoek naar '+studyLink(active.id)+'.':q.lock.startsWith('Eerst ')?'Onderzoek eerst de onderstreepte voorkennis.':reason(q)}</p>${btn('learn:'+id,'Onderzoeken · 1 actie','primary',!q.ready||unavailable())}`:
       '<p>Ontdekt</p>'+button('village','Naar Dorp')}</section>`;
 }
-function chronicle() {
-  return game.log.map(l=>`<section class="entry"><small>Beurt ${l.turn}</small><p>${esc(l.message)}</p></section>`).join('')||'<p>Nog geen gebeurtenissen.</p>';
+function receipt(row) {
+  if(!row.delta)return 'Voor deze oude melding is geen uitsplitsing opgeslagen.';
+  const changes=Object.entries(row.delta).map(([id,n])=>
+    (Math.abs(n)<.005?(n>0?'+':'−')+'<0,01':sign(n))+' '+goods[id]);
+  return changes.join(' · ')||'Geen directe voorraadwijziging.';
+}
+
+let journalOpen=false;
+function toggleJournal(){
+  journalOpen=!journalOpen;
+  drawJournal(true);
+}
+function drawJournal(same){
+  const list=$('journalRows'),toggle=$('journalToggle');
+  if(!same)journalOpen=matchMedia('(min-width:1051px)').matches;
+  toggle.setAttribute('aria-expanded',String(journalOpen));
+  toggle.innerHTML=icon('log',16)+' Kroniek <span>'+(journalOpen?'−':'+')+'</span>';
+  list.hidden=!journalOpen;
+  if(!journalOpen)return;
+  const rows=game.log.map(row=>{
+    const stamp=Math.floor(year(row.elapsed??Math.max(0,row.turn-1)));
+    const note=receipt(row);
+    const hint=row.message+'\\nBeurt '+row.turn+' · '+note;
+    return `<details><summary ${tip(hint)}><time>${stamp}</time><span>${esc(row.message)}</span></summary><p>${esc(note)}</p></details>`;
+  }).join('');
+  if(same&&list.source===rows)return;
+  const top=same?list.scrollTop:0;
+  list.source=rows;
+  list.innerHTML=rows||'<p>Nog geen gebeurtenissen.</p>';
+  list.scrollTop=top;
 }
 
 function pilgrimage() {
@@ -70,21 +106,55 @@ function pilgrimage() {
 
 const tradeFields=['give','amount','want','ask'];
 const tradeDraft=()=>Object.fromEntries(tradeFields.map(k=>[k,$(k).value]));
+// Keep the ledger mounted independently of the current page. Never carry
+// a draft across worlds, even when both villages use the same name.
+function drawTrade(same) {
+  const box=$('market'), body=$('marketBody');
+  if (same && $('give')) railState.draft=tradeDraft();
+  box.hidden=!canTrade();
+  if (box.hidden) {
+    body.replaceChildren();
+    body.hidden=true;
+    return;
+  }
+  const open=railState.tradeOpen;
+  body.hidden=box.hidden=!open;
+  if (!open) { body.replaceChildren(); return }
+  const active=same&&body.contains(document.activeElement)?document.activeElement.id:null;
+  const scroll=same?body.scrollTop:0;
+  body.innerHTML=marketView();
+  const draft=railState.draft;
+  if (draft) for(const [key,value] of Object.entries(draft)) $(key).value=value;
+  tradeInput(draft?null:{target:$('give')});
+  body.scrollTop=scroll;
+  if(active&&body.contains($(active)))$(active).focus({preventScroll:true});
+}
+
+function toggleTrade(){
+  if(!canTrade())return;
+  pause();closeView();
+  railState.tradeOpen=true;
+  if($('rail').hidden)navigate('village');else drawLeftRail();
+  $('market').scrollIntoView({block:'nearest'});
+  $('give').focus({preventScroll:true});
+}
+
 function tradeInput(e) {
-  if (page!=='trade'||!$('give')) return;
+  if (!$('give') || (e && !tradeFields.includes(e.target.id))) return;
   const give=Number($('give').value),want=Number($('want').value),amount=Number($('amount').value);
   const rate=price(world,game,give),ratio=rate/price(world,game,want);
   if (e && ['give','amount','want'].includes(e.target.id)) {
     $('ask').value=Math.max(1,Math.round(amount*ratio));
   }
   const ask=Number($('ask').value);
+  $('askLabel').textContent='Ik vraag in '+goods[want];
   const valid=Number.isInteger(amount)&&amount>0&&amount<=tradeMax(game)&&amount<=game.stock[give];
   const received=exchangeYield(world,game,give,want,amount);
   $('revenue').textContent=`Voorraad ${fmt(game.stock[give])} ${goods[give]} · Verkoopwaarde ${fmt(rate*amount)} rijkdom`;
   $('ratio').textContent=give===want?'Kies twee verschillende grondstoffen.':!received?'Bied meer aan voor minstens één stuk.':
     `Je ontvangt ${received} ${goods[want]} · 20% handelskosten, naar beneden afgerond.`;
   $('exchange').dataset.expected=received;
-  $('exchange').disabled=marketBlocked()||!valid||!received;
+  $('exchange').disabled=marketBlocked()||!valid||give===want||!received;
   $('sell').disabled=marketBlocked()||!valid;
   $('offer').disabled=solo||marketBlocked()||!valid||give===want||!Number.isInteger(ask)||ask<1||ask>100000;
 }
@@ -92,20 +162,29 @@ function marketView() {
   const partners=roster.filter(r=>!solo&&r.id!==me&&r.level[10]);
   const pick=(key,n)=>`<select aria-label="${key==='give'?'Aanbieden':'Ontvangen'}" id="${key}">${options(goods.slice(0,13),n)}</select>`;
   const number=key=>`<input aria-label="${key==='amount'?'Aantal aanbieden':'Aantal ontvangen'}" type="number" min="1" max="100000" id="${key}" value="10">`;
-  return `<section class="exchange"><h2>${icon('trade',18)} Handelspost · ${roman[game.level[10]]}</h2>
-    <p>${game.hp?tradeLeft(game)+' van '+game.level[10]+' transacties over · maximaal '+tradeMax(game)+' eenheden per partij · geen gewone actie.':'Verkoop en ruil kosten 1 actie.'}</p>
-    <div class="offerRow"><b>Ik bied</b>${pick('give',0)}${number('amount')}<button id="sell" data-do="sell" class="secondary">Verkopen</button></div>
+  const offers=session.offers.map(o=>{
+    const paused=o.paused||o.ask>tradeMax(game);
+    const disabled=marketBlocked()||paused||game.stock[o.want]<o.ask;
+    const label=esc(roster.find(r=>r.id===o.from)?.name||'Dorp');
+    return `<article><b>${label}</b>
+      <p>${o.amount} ${goods[o.give]} voor ${o.ask} ${goods[o.want]}</p>
+      ${o.from===me?'Jouw aanbod':`<button data-do="accept:${o.from}" data-offer="${o.id}" class="secondary" ${disabled?'disabled':''}>${paused?'Gepauzeerd':'Accepteren'}</button>`}</article>`;
+  }).join('');
+  return `<div class="exchange">
+    <p>${game.hp?'Max. '+tradeMax(game)+' per partij · geen actie':'Handelen kost 1 actie'}</p>
+    <div class="offerRow"><b>Ik bied</b>${pick('give',0)}${number('amount')}</div>
     <p id="revenue"></p>
-    <div class="offerRow"><b>Ik ontvang</b>${pick('want',1)}<button id="exchange" class="primary" data-do="exchange">Direct ruilen</button></div>
-    <p id="ratio" role="status"></p></section>
-    <section class="exchange" ${solo?'hidden':''}><h2>Aanbiedingen</h2>
-    <p>${partners.length?'Handelspartners · '+partners.map(r=>esc(r.name)).join(', '):'Er zijn nog geen andere dorpen met een handelspost.'}</p>
-    <p>Gebruik de twee grondstoffen en je inzet van hierboven. Kies zelf hoeveel je terugvraagt.</p>
-    <div class="offerRow"><b>Ik vraag</b>${number('ask')}<button id="offer" class="secondary" data-do="offer">Aanbieden</button></div>
+    <button id="sell" data-do="sell" class="secondary">Verkopen</button>
+    <div class="offerRow"><b>Ik ontvang</b>${pick('want',1)}</div>
+    <p id="ratio" role="status"></p>
+    <button id="exchange" class="primary" data-do="exchange">Direct ruilen</button>
+    </div>
+    <section class="exchange" ${solo?'hidden':''}><h3>Aanbiedingen</h3>
+    <p>${partners.length?'Handelspartners · '+partners.map(r=>esc(r.name)).join(', '):'Nog geen andere handelsposten.'}</p>
+    <p>Bied de partij hierboven aan voor een eigen prijs. Bekijk je ${jump('stock','voorraad')}.</p>
+    <div class="offerRow"><label for="ask" id="askLabel"></label>${number('ask')}</div>
+    <button id="offer" class="secondary" data-do="offer">Aanbieden</button>
     <small>Een nieuw aanbod vervangt je vorige. ${game.hp?'Plaatsen en accepteren kosten ieder één transactie voor wie klikt.':'Aanbieden of accepteren kost 1 actie.'}</small>
-
-    ${session.offers.length?`<table><thead><tr><th>Dorp</th><th>Biedt</th><th>Vraagt</th><th></th></tr></thead><tbody>
-    ${session.offers.map(o=>`<tr><td>${esc(roster.find(r=>r.id===o.from)?.name)}</td><td>${o.amount} ${goods[o.give]}</td><td>${o.ask} ${goods[o.want]}</td>
-      <td>${o.from===me?'Jouw aanbod':`<button data-do="accept:${o.from}" data-offer="${o.id}" class="secondary" ${marketBlocked()||o.paused||o.ask>tradeMax(game)||game.stock[o.want]<o.ask?'disabled':''}>${o.paused||o.ask>tradeMax(game)?'Gepauzeerd':'Accepteren'}</button>`}</td></tr>`).join('')}</tbody></table>`:'<p>Er staan nog geen aanbiedingen open.</p>'}
+    ${offers||'<p>Er staan nog geen aanbiedingen open.</p>'}
     <small>${game.hp?'Bonus per dorpspaar eenmaal per tijdvak bij een waarde van minstens 5 per partij. De handelsteller stijgt maximaal eenmaal per beurt.':'Na een ruil ontvangen beide dorpen 5 rijkdom en 0,15 aanzien.'}</small></section>`;
 }

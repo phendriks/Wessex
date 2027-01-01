@@ -9,24 +9,33 @@ vm.runInNewContext(core+planner+`
 let world,game;
 const nowLocal=()=>game.turn*rules.interval;
 const day=()=>dayAt(world,nowLocal());
-for (let seal=0;seal<5;seal++) {
-  let wins=0,turns=0,score=0;
-  for (let run=0;run<120;run++) {
+for(const style of ['voorspoedig','zonder hof','afwezig']){
+  const rows=[];
+  for(let run=0;run<200;run++){
     let seed=run+436;
     Math.random=()=> (seed=seed*16807%2147483647)/2147483647;
-    world=createWorld(0,run);world.version=3;
+    const seal=run%5;
+    world=createWorld(0,run);world.version=4;
     join(world,'Dunmere',seal,0);
     game=world.players[0].s;
-    while (!world.end) {
-      simulateTurn();
+    let important=null,done=null;
+    while(!world.end){
+      if(style==='afwezig'&&game.turn%5===4){
+        while(occupied(game))play(world,0,{op:'answer',id:unresolved(game).id,pay:game.level[18]>=2&&canPay(game,tribute(game))},nowLocal());
+        if(!world.end)play(world,0,{op:'pass'},nowLocal()+rules.interval);
+      }else simulateTurn(style!=='zonder hof');
       assert(game.stock.every(v=>Number.isFinite(v)&&v>=0));
       assert(game.turn<=200);
+      if(!important&&game.learned.length>=curriculum.finale)important=game.turn;
+      if(!done&&game.learned.includes(curriculum.finale))done=game.turn;
     }
-    wins+=Number(game.stock[15]>=100);
-    turns+=turnNumber(game);
-    score+=game.stock[15];
+    rows.push({seal,important,done,end:game.turn,score:game.stock[15],last:game.academy.last});
   }
-  console.log(seals[seal].split(' · ')[0],wins,'/120',Math.round(turns/120),'beurten',Math.round(score/120),'aanzien');
+  function dist(k){
+    const v=rows.map(r=>r[k]).filter(Boolean).sort((a,b)=>a-b);
+    return [v.length,...[.1,.5,.9].map(p=>v[Math.floor(p*v.length)])];
+  }
+  console.log(style,dist('important'),dist('done'),dist('end'),rows.filter(r=>r.score>=100).length,
+    seals.map((_,i)=>rows.filter(r=>r.seal===i&&r.done).length),'gemiddeld voltooid', Math.round(rows.reduce((a,r)=>a+(r.done||0),0)/Math.max(1,rows.filter(r=>r.done).length)*10)/10);
 }
 `,{console,assert});
-

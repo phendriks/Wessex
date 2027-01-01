@@ -10,6 +10,16 @@
 .choiceTitle button{width:24px;height:24px;color:inherit}
 .choiceTitle [aria-pressed=true]{color:#ffca59}
 .choiceBody{overflow:auto;padding:12px;line-height:1.45}
+.choiceBody{scrollbar-width:thin;overscroll-behavior:contain}
+.choiceBody h3{font:bold 15px/1.2 Georgia}
+.choiceBody section+section{border-top:1px solid var(--edge);padding-top:10px;margin-top:10px}
+.choiceBody summary{cursor:pointer;font-weight:600}
+.choiceBody .collection{gap:2px}
+.choiceBody .collection>*{font-size:11px;min-width:0}
+.choiceTitle button:hover{background:#ffffff24;border-radius:3px}
+@media(min-width:1051px){
+ body:has(#market:not([hidden])) #decisionDeck{right:calc(var(--side-width) + 26px);max-width:calc(100vw - var(--side-width) - 42px)}
+}
 .choiceBody p{margin:4px 0 10px}
 .choiceBody button{display:block;width:100%;margin:7px 0;padding:7px;background:#eee7d4;border:1px solid #ad9f82;border-radius:4px;font-size:13px}
 .choiceBody .primary{background:#264936;color:white}
@@ -34,4 +44,43 @@
  .plot .battery{top:26px}
  #decisionDock{padding:2px 6px}
  #decisionDock button{font-size:11px}
+}
+
+/* Contextual references stay inline, including inside the shared card shell. */
+button.jump,.choiceBody button.jump,#content button.jump{
+ display:inline;width:auto;background:none;color:#275641;border:none;padding:0;margin:0;
+ font:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-thickness:1px
+}
+button.jump:hover,.choiceBody button.jump:hover{color:#93451c}
+.courtAction{display:block}
+.courtAction button:disabled{pointer-events:none}
+.choiceBody .locked{color:#893915;font-weight:700}
+.choiceBody .locked svg{vertical-align:middle}
+#journal{pointer-events:auto;margin-top:auto;flex:none;width:100%;display:flex;flex-direction:column;
+ background:#fffdf5fa;border:1px solid #aaad99;border-radius:4px;overflow:hidden;box-shadow:0 2px 6px #44361819}
+#journalToggle{display:flex;align-items:center;gap:6px;padding:7px 10px;background:#294537;color:#fffdf3;font:bold 16px Georgia}
+#journalToggle span{margin-left:auto}
+#journalRows{overflow:auto;scrollbar-width:thin;overscroll-behavior:contain;height:clamp(84px,13vh,152px);font:12px/1.35 var(--ui)}
+#journalRows details+details{border-top:1px solid #dfded0}
+#journalRows summary{display:grid;grid-template-columns:33px 1fr;gap:5px;padding:5px 8px;cursor:pointer;overflow-wrap:anywhere}
+#journalRows summary:hover,#journalRows details[open]{background:#f1efdf}
+#journalRows time{color:#935426;font-weight:bold;font-variant-numeric:tabular-nums}
+#journalRows p{color:#284b39;padding:0 8px 7px 46px;overflow-wrap:anywhere}
+@media(min-width:1051px){
+ #rightRail{container-type:size}
+ #rightRail #ranking{max-height:calc(100% - 48px)}
+ #rightRail:has(#journalToggle[aria-expanded=true]) #ranking{max-height:calc(100% - 48px - clamp(84px,13vh,152px))}
+ #rightRail:has(#market:not([hidden])) #ranking{max-height:min(181px,38%)}
+ #rightRail #market{min-height:38px;flex-shrink:1}
+ body:has(#journalToggle[aria-expanded=true]) #decisionDeck{right:calc(var(--side-width) + 26px);max-width:calc(100vw - var(--side-width) - 42px)}
+ @container (max-height:390px){#journalRows{height:60px}}
+}
+@media(max-width:1050px){
+ #journal{position:absolute;right:6px;bottom:6px;width:auto;max-width:min(310px,96%);z-index:2}
+ main[data-page=map] #journal{bottom:51px}
+ #journal:has([aria-expanded=true]){width:310px}
+ #journalToggle{font-size:14px;padding:6px;gap:8px}
+ #journalRows{height:min(145px,21vh)}
+ #market:has([aria-expanded=true]){z-index:3}
+ #screen{padding-bottom:50px}
 }

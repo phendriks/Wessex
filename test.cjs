@@ -10,6 +10,18 @@ function checkBorders() {
   const {slots,territory,boundary,neutralTile,villageRadius}=require('./client/territory.mjs');
   const max=villageRadius({pop:100,level:buildings.map(b=>b.levels.length)},5);
   assert(max>200);
+  assert.equal(slots.length,20);
+  // Even the longest irregular ray must grow freely through radius 200.
+  // Leave the hard clipping test below for fully grown settlements.
+  const reserve=200*(1+.07+.04+.045/2);
+  for (const [id,[x,y]] of slots.entries()) {
+    const limit=territory(id,slots.map((_,id)=>({id})));
+    for(let i=0;i<96;i++){
+      const angle=i*Math.PI/48;
+      assert.equal(limit(Math.cos(angle),Math.sin(angle),reserve),reserve);
+    }
+    for (const [u,v] of slots.slice(id+1)) assert(Math.hypot(u-x,v-y)>=508);
+  }
   for (const count of [2,6,12,20]) {
     const towns=slots.slice(0,count).map((_,id)=>({id}));
     for (const {id} of towns) {
@@ -182,6 +194,7 @@ async function test() {
   reveal();
   assert.throws(reveal,/bijzonder moment/);
   assert.equal(city.stock[15],1);
+  assert.deepEqual(city.log[0].delta,{15:1});
   assert.equal(city.used,0);
   city.people=[10,1,1,0];
   city.level[4]=city.level[16]=2;
@@ -217,11 +230,25 @@ async function test() {
   assert.throws(()=>play(round,0,{...swap,expected:500},0),/koers/);
   assert.equal(city.used,0);
   play(round,0,swap,0);
+  assert.deepEqual(city.log[0].delta,{0:-10,1:8});
   assert.equal(city.stock[0],logs-10);
+  const receipts={...createWorld(0,20),version:3};
+  join(receipts,'Avon',0,0);
+  const town=receipts.players[0].s;
+  assert.equal(town.log[0].delta[0],12);
+  assert.equal(town.log[0].elapsed,0);
+  play(receipts,0,{op:'gift'},0,()=>0);
+  // A zero roll also triggers a collectible. It must have a separate receipt.
+  assert.deepEqual(town.log[0].delta,{15:1});
+  assert.deepEqual(town.log[1].delta,{0:15});
+  town.stock.fill(200,0,14);
+  play(receipts,0,{op:'learn',id:2},0);
+  assert.deepEqual(town.log[0].delta,{0:-40,1:-15});
   assert.equal(city.stock[1],stone+8);
   assert.equal(city.used,1);
   assert.equal(buildings.length,20);
   await require('./frontier.test.cjs')();
+  await require('./research.test.cjs')();
   console.log('OK · herstel, gelijktijdige acties, 20 spelers, klok, ruil en collectie');
 }
 

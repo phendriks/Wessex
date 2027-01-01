@@ -2,7 +2,7 @@ import { occupied, hire, settle, raidPeriod, arrivals } from './raids.mjs';
 import { repair, maintenance } from './maintenance.mjs';
 import { rules, goods, seals, age, windowSize, tradeMax, tradeLeft, frontier } from './catalog.mjs';
 import { migrateFinds, markMoments, unveil, rollFind } from './moments.mjs';
-import { population, exchangeYield, harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
+import { progressResearch, population, exchangeYield, harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
 
 export function check(ok,message='Ongeldige keuze.') {
   if (!ok) throw new Error(message);
@@ -31,9 +31,10 @@ export function join(w,name,seal,now) {
   return id;
 }
 
-// A steward may unlock only basic food skills. Never spend rarer materials.
+// Only classic worlds let the steward choose basic research.
 export function steward(w,s) {
   for (const [kind,id] of [['learn',1],['build',2],['learn',2],['build',4],['build',0],['build',1],['build',3]]) {
+    if(s.academy&&kind==='learn')continue;
     if (kind==='build' && s.level[id]>=2) continue;
     const q=quote(w,s,kind,id);
     if (!q?.ready || Object.values(q.cost).reduce((a,b)=>a+b,0)>125) continue;
@@ -70,6 +71,17 @@ export function migrateTurns(w) {
   let changed=false;
   for (const {s} of w.players) {
     if (migrateFinds(s)) changed=true;
+    if(s.hp&&s.raidGuide===undefined){
+      // Keep old bookings and a previously accepted deferral in their original slots.
+      if(s.deferred){
+        s.raids.push({...s.deferred,active:false,accepted:true});
+        delete s.deferred;
+      }
+      for(const order of s.raids)order.due??=order.period*frontier.turns+1;
+      s.raidGuide=occupied(s)?'pending':s.turn>=6?'seen':'waiting';
+      s.arrived=s.open||occupied(s)?s.turn:-1;
+      changed=true;
+    }
     if (s.open!==undefined) continue;
     s.open=false;
     s.used=0;
@@ -82,13 +94,10 @@ export function migrateTurns(w) {
 export function beginTurn(w,s,now,automatic=false,rng=Math.random) {
   if (s.open || occupied(s) || available(w,s,now)<=0) return false;
   if(s.hp){
-    if(!s.pace&&s.turn>0&&s.turn%frontier.turns===0&&s.arrived!==s.turn){
-      s.arrived=s.turn;arrivals(w,s,rng);
+    if(s.arrived!==s.turn){
+      s.arrived=s.turn;
+      arrivals(w,s,rng);
       if(occupied(s))return true;
-    }
-    if(s.deferred&&s.deferred.due<=s.turn+1){
-      s.raids.unshift(s.deferred);delete s.deferred;
-      settle(w,s,{id:s.raids[0].id,pay:false},rng);
     }
   }
   s.open=true;
@@ -106,6 +115,7 @@ export function completeTurn(w,s,automatic) {
     markMoments(s);
     s.automatic++;
   }
+  progressResearch(s);
   s.turn++;
   s.open=false;
   s.used=0;
@@ -136,6 +146,7 @@ function countTrade(s){
   }
 }
 function market(w,me,s,a) {
+  const before=s.stock.slice();
   check(tradeLeft(s)>0,'Geen transacties meer deze beurt.');
   if(a.op!=='accept')check(a.amount<=tradeMax(s),'Deze partij is te groot.');
   check(s.level[10],'Bouw eerst een handelspost.');
@@ -145,6 +156,7 @@ function market(w,me,s,a) {
     const trade=w.offers[ix], other=w.players[trade.from].s;
     check(other.level[10] && other.stock[trade.give]>=trade.amount && s.stock[trade.want]>=trade.ask,'Onvoldoende voorraad bij een van beide dorpen.');
     check(!occupied(other)&&trade.amount<=tradeMax(other)&&trade.ask<=tradeMax(s),'Dit aanbod is tijdelijk gepauzeerd.');
+    const theirStock=other.stock.slice();
     other.stock[trade.give]-=trade.amount;
     s.stock[trade.give]+=trade.amount;
     s.stock[trade.want]-=trade.ask;
@@ -155,7 +167,7 @@ function market(w,me,s,a) {
     for (const town of [s,other]) {
       countTrade(town);
       if(bonus){town.stock[13]+=5*tax(w);prestige(w,town,0.15)}
-      record(town,'Vriendenruil voltooid · '+trade.amount+' '+goods[trade.give]+' voor '+trade.ask+' '+goods[trade.want]);
+      record(town,'Vriendenruil voltooid · '+trade.amount+' '+goods[trade.give]+' voor '+trade.ask+' '+goods[trade.want],town===s?before:theirStock);
     }
     w.offers.splice(ix,1);
     return;
@@ -168,12 +180,12 @@ function market(w,me,s,a) {
     check(a.expected===received,'De koers is gewijzigd. Ververs en controleer de ruil.');
     s.stock[a.give]-=a.amount;
     s.stock[a.want]+=received;
-    record(s,'Geruild bij de handelspost · '+a.amount+' '+goods[a.give]+' voor '+received+' '+goods[a.want]);
+    record(s,'Geruild bij de handelspost · '+a.amount+' '+goods[a.give]+' voor '+received+' '+goods[a.want],before);
   } else if (a.op==='sell') {
     s.stock[a.give]-=a.amount;
     s.stock[13]+=price(w,s,a.give)*a.amount;
     countTrade(s);
-    record(s,'Verkocht · '+a.amount+' '+goods[a.give]);
+    record(s,'Verkocht · '+a.amount+' '+goods[a.give],before);
   } else {
     check(integer(a.want,13) && a.want!==a.give && integer(a.ask-1,100000));
     w.offers=w.offers.filter(o=>o.from!==me);
@@ -186,6 +198,7 @@ function market(w,me,s,a) {
 export function play(w,me,a,now,rng=Math.random) {
   const player=w.players[me],s=player.s;
   const day=dayAt(w,now);
+  if(a.op==='guide'&&s.raidGuide==='pending'){s.raidGuide='seen';return}
   check(!w.end && s.turn<rules.turns,'Het tijdperk is afgelopen.');
   if (s.hp) {
     if (a.op==='answer') {
@@ -219,8 +232,9 @@ export function play(w,me,a,now,rng=Math.random) {
     } else if (a.op==='gift') {
       const key=[0,1,2,3,4][Math.floor(rng()*5)];
       const n=15+Math.floor(rng()*16);
+      const before=s.stock.slice();
       s.stock[key]+=n;
-      record(s,'Geschenk · +'+n+' '+goods[key]);
+      record(s,'Geschenk · +'+n+' '+goods[key],before);
     } else {
       check((extra || age(turnNumber(s))>=2) && integer(a.id,s.level.length) && s.level[a.id]>0);
       check(invest(w,s,'build',a.id,true),'Geen volgende bouwlaag.');
@@ -259,10 +273,11 @@ export function play(w,me,a,now,rng=Math.random) {
       check(integer(a.id,w.players.length) && a.id!==me);
       const host=w.players[a.id].s;
       check(!host.pace?.removed && (host.level[15] || host.level[17]) && s.turn-s.lastVisit>=10,'Deze bedevaart is nog niet mogelijk.');
+      const before=host.stock.slice();
       host.stock[14]+=2;
       prestige(w,host,0.2);
       s.lastVisit=s.turn;
-      record(host,'Een pelgrim uit '+s.name+' · +2 religie en +0,2 aanzien');
+      record(host,'Een pelgrim uit '+s.name+' · +2 religie en +0,2 aanzien',before);
       record(s,'Bedevaart naar '+host.name+' · +10% productie voor twee beurten');
       break;
     }

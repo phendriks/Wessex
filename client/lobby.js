@@ -3,9 +3,9 @@ function lobbyView() {
   try { saved=localStorage.getItem('wx:last')||'' } catch {}
   return `<p>Kies een naam en een dorpszegel. Je kunt zonder e-mailadres spelen.</p>
     <section><label>Dorpsnaam<input id="tribe" maxlength="24" placeholder="Bijvoorbeeld Dunmere"></label>
-    <label>Dorpszegel<select id="seal">${options(seals)}</select></label>
+    <label>Dorpszegel<select id="seal">${options(seals.map((_,i)=>sealLabel({academy:true},i)))}</select></label>
     <details><summary>Wereldregels · ${profile.xp} kroniek-XP</summary><p>Kies tot drie regels voor een nieuwe wereld. Met elke voltooide gastwereld als host ontgrendel je een regel.</p>
-    ${modifiers.map((m,i)=>`<label><input type="checkbox" name="mod" value="${i+1}" ${i>=profile.xp?'disabled':''}> ${m}</label>`).join('')}
+    ${modifiers.map((m,i)=>`<label><input type="checkbox" name="mod" value="${i+1}" ${i>=profile.xp?'disabled':''}> ${m.replace(' en handelskennis','')}</label>`).join('')}
     ${button('account','Optioneel aanmelden')}</details>
     ${btn('create','Nieuwe wereld maken')}</section>
     <section><label>Wereldcode<input id="room" value="${esc(saved)}" autocomplete="off"></label>
@@ -39,7 +39,7 @@ function settingsView() {
   if (!solo) return button('codes','Mijn codes')+button('account','Kroniek koppelen')+button('online','Andere wereld')+button('local','Lokale simulatie');
   return `<p>Simuleer de ontwikkeling van je dorp met een actieve bouwstrategie. De simulatie wordt lokaal bewaard.</p>
   ${button('ten','10 beurten',ended())} ${button('finish','Tot de eindstand',ended())} ${button('overview','Voorbeeld met 20 dorpen')}
-  <section><label>Nieuw begin<select id="seal">${options(seals,game.seal)}</select></label>${button('reset','Simulatie opnieuw starten')}</section>
+  <section><label>Nieuw begin<select id="seal">${options(seals.map((_,i)=>sealLabel({academy:true},i)),game.seal)}</select></label>${button('reset','Simulatie opnieuw starten')}</section>
   ${btn('online','Online spelen')}`;
 }
 

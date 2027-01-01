@@ -1,4 +1,4 @@
-import { frontier, health, rules, buildings, studies, age, goods, seals } from './catalog.mjs';
+import { curriculum, studyCount, sealLabel, frontier, health, rules, buildings, studies, age, goods, seals } from './catalog.mjs';
 
 // turn counts completed turns. Old saves have no open turn yet.
 export const turnNumber = s => s.turn + Number(!!s.open);
@@ -16,21 +16,28 @@ export const canPay = (s,cost) => Object.entries(cost).every(([i,n])=>s.stock[i]
 export const eventAt = (w,t) => t>=12 && t%12<3 ? (w.seed+Math.floor(t/12))%4 : -1;
 export const tax = w => hasMod(w,5) ? 0.75 : 1;
 
-export function record(s,message) {
-  s.log.unshift({turn:turnNumber(s),message});
+export function record(s,message,before) {
+  // A sparse signed receipt per event, in the village's own currency and goods.
+  // Never infer historical costs from today's prices or from translated prose.
+  const delta={};
+  if(before) s.stock.forEach((value,i)=>{
+    const change=value-before[i];
+    if(Math.abs(change)>1e-9) delta[i]=Number(change.toFixed(8));
+  });
+  s.log.unshift({turn:turnNumber(s),elapsed:s.turn,message,delta});
   s.log.length = Math.min(60,s.log.length);
 }
 
 export function village(w,name,seal,turn) {
   const s = {
     name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:[4,0,0,0], growth:0,
-    level:Array(w.version===3?buildings.length:18).fill(0), learned:[0], favor:0, days:{}, coupons:0,
+    level:Array(w.version>=3?buildings.length:18).fill(0), learned:[0], favor:0, days:{}, coupons:0,
     hungry:false, blessing:0, lastVisit:-10, trades:0, log:[], finds:[], moments:{}, displays:[], slots:[0,0,0,0],
     automatic:0
   };
-  if (w.version===3) Object.assign(s,{
+  if (w.version>=3) Object.assign(s,{
     hp:buildings.map(()=>4),ruins:{},hit:{},traded:0,bonusPairs:{},history:[],lost:[],replacements:[],
-    upkeep:false,notices:[],noticeSeq:0,raids:[],nextRaid:6,visits:[-3,-3,-3],hired:-1
+    upkeep:false,notices:[],noticeSeq:0,raids:[],raidGuide:"waiting",nextRaid:6,visits:[-3,-3,-3],hired:-1
   });
   s.level[0]=s.level[1]=1;
   s.stock[2]=16;
@@ -59,18 +66,23 @@ export function village(w,name,seal,turn) {
     s.stock[2]+=50;
     if (!s.learned.includes(8)) s.learned.push(8);
   }
-  record(s,seals[seal]);
+  if(w.version>=4){
+    s.academy={active:null,last:null};
+    s.learned=[0];
+  }
+  record(s,sealLabel(s,seal),goods.map(()=>0));
   return s;
 }
 
 export function quote(w,s,kind,id) {
   const learn=kind==='learn';
   if (!s.hp && (id>=(learn?16:18)||(!learn&&id===10&&s.level[10]>=3))) return null;
+  if(learn && (!Number.isInteger(id)||id<1||id>=studyCount(s)))return null;
   const b=buildings[id];
   const entry=learn ? studies[id] : b?.levels[s.level[id]];
   if (!entry || (learn && s.learned.includes(id))) return null;
   let lock='';
-  if (learn && entry.era>age(turnNumber(s))) lock='Tijdperk '+(entry.era+1);
+  if (learn && !s.academy && entry.era>age(turnNumber(s))) lock='Tijdperk '+(entry.era+1);
   if (learn) {
     const missing=entry.requires.filter(key=>!s.learned.includes(key));
     if (missing.length) lock='Eerst '+missing.map(key=>studies[key].name).join(' en ');
@@ -81,13 +93,15 @@ export function quote(w,s,kind,id) {
   if (!learn && ((id===11 && s.level[15]) || (id===15 && s.level[17]))) lock='Vervangen';
   if (s.hp) {
     const min=learn?frontier.research[id-16]:frontier.construction[id-18]?.[s.level[id]];
-    if (min>turnNumber(s)) lock='Vanaf beurt '+min;
+    if ((!learn||!s.academy)&&min>turnNumber(s)) lock='Vanaf beurt '+min;
     if (!learn&&id===10&&s.level[10]===3&&!s.learned.includes(14)) lock='Leenstelsel vereist';
     if (!learn&&s.hp[id]<4) lock=s.hp[id]?'Eerst herstellen':'Eerst herbouwen';
   }
+  if(learn&&s.academy?.active)lock=s.academy.active.id===id?'In onderzoek':'Er loopt al onderzoek';
   const cost={};
   for (const [key,base] of Object.entries(entry.cost)) {
     let n=base;
+    if (learn && s.academy && id>=3 && id!==curriculum.finale)n=Math.ceil(n*curriculum.materialFactor);
     if (learn && hasMod(w,9)) n*=1-Math.min(20,s.people[2]+s.people[3])/100;
     if (!learn && s.seal===1 && id===6) n*=0.7;
     if (!learn && s.seal===2 && [11,14,15,17].includes(id) && ['0','9'].includes(key)) n*=0.8;
@@ -100,10 +114,16 @@ export function quote(w,s,kind,id) {
 export function invest(w,s,kind,id,free=false) {
   const q=quote(w,s,kind,id);
   if (!q || q.lock || (!free && !q.ready)) return false;
+  const before=s.stock.slice();
   if (!free) for (const [key,n] of Object.entries(q.cost)) s.stock[key]-=n;
+  if(kind==='learn'&&s.academy){
+    s.academy.active={id,left:curriculum.duration[id],duration:curriculum.duration[id]};
+    record(s,'Onderzoek gestart · '+q.label,before);
+    return true;
+  }
   if (kind==='learn') s.learned.push(id);
   else s.level[id]++;
-  record(s,(free?'Geschonken · ':'')+q.label);
+  record(s,(free?'Geschonken · ':kind==='learn'?'Onderzocht · ':'Gebouwd · ')+q.label,before);
   return true;
 }
 
@@ -155,6 +175,7 @@ function processBatch(a,out,amount,inputs) {
 
 export function harvest(w,s,auto) {
   const number=turnNumber(s);
+  const before=s.stock.slice();
   eat(w,s);
   const event=eventAt(w,number);
   const a=s.stock;
@@ -196,6 +217,7 @@ export function harvest(w,s,auto) {
       return false;
     });
   }
+  record(s,'Beurtopbrengst'+(s.hungry?' · Voedseltekort':''),before);
   if (hasMod(w,8) && number%20===0) s.coupons++;
 }
 
@@ -205,3 +227,14 @@ export function prestige(w,s,amount) {
   if (s.stock[15]>=50) w.sprint=true;
 }
 
+
+export function progressResearch(s){
+  const task=s.academy?.active;
+  if(!task||--task.left>0)return;
+  s.learned.push(task.id);
+  s.academy.last=task.id;
+  s.academy.active=null;
+  const before=s.stock.slice();
+  if(task.id===curriculum.finale)s.stock[14]+=curriculum.finalFaith;
+  record(s,'Onderzocht · '+studies[task.id].name,before);
+}

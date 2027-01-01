@@ -16,7 +16,11 @@ Hofgeschenken zijn gratis. Een bijzonder moment geeft één onthulling bij Verza
 
 ## Rovers en herstel
 
-Nieuwe werelden gebruiken versie 3. Bestaande werelden houden hun eigen regels. De klok begint bij Start Game. Na acht uur handelt de server openstaande invallen en resterende beurten af. Hofbezoek, inhuur en onthullen blijven handmatig.
+Nieuwe werelden gebruiken versie 4. In Dorp staan Gebouwen en Handel links, Aan het hof en Rovers rechts. Handel verschijnt zodra de handelspost staat. De kennisboom opent bij je laatste ontdekking.
+
+Je begint zonder onderzoek. Kies één onderwerp en betaal de kosten en één actie bij de start. Ook een automatisch afgeronde beurt telt mee. De laatste studie, Koorzang en liturgie, geeft één religie. Oudere werelden behouden hun eigen onderzoekstempo. Zie het [spelontwerp](Wessex-GDD-v4.md) voor de balans en migratie.
+
+ De klok begint bij Start Game. Na acht uur handelt de server openstaande invallen en resterende beurten af. Hofbezoek, inhuur en onthullen blijven handmatig.
 
 Vanaf beurt 6 dreigen invallen. Gerechtelijkheid opent het gerechtshof. Niveau II laat je afkopen, ook automatisch bij afwezigheid en voldoende voorraad. Niveau III onthult de opdrachtgever en laat je één groep per tijdvak inhuren. Elke groep bezoekt een dorp hoogstens eens per 24 uur. Inhuur en verdediging kosten geen actie. Handel heeft een eigen limiet van één transactie per niveau per beurt. Schade beperkt de partijgrootte.
 
@@ -24,7 +28,7 @@ Domeinbeheer opent het rentmeestershuis. Herstel kost per kwart een kwart van de
 
 ## Spelregels onderhouden
 
-Pas de balans aan in `catalog.mjs` onder `frontier`. De server gebruikt `calendar.mjs` voor het tijdvak, `raids.mjs` voor aanvallen en `maintenance.mjs` voor schade en herstel. De kloktaak en spelverzoeken gebruiken dezelfde tijdcontrole. Een revisiecontrole beschermt elke wereld tegen gelijktijdige wijzigingen. Houd de volgorde van bestaande gebouw- en kennisnummers intact.
+Pas de balans aan in `catalog.mjs` onder `frontier` en `curriculum`. De server gebruikt `calendar.mjs` voor het tijdvak, `raids.mjs` voor aanvallen en `maintenance.mjs` voor schade en herstel. De kloktaak en spelverzoeken gebruiken dezelfde tijdcontrole. Een revisiecontrole beschermt elke wereld tegen gelijktijdige wijzigingen. Houd de volgorde van bestaande gebouw- en kennisnummers intact.
 
 ## Ontwikkelen
 

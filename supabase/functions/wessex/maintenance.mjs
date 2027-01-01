@@ -1,8 +1,8 @@
 import { buildings, goods, health } from './catalog.mjs';
 import { canPay, record, turnNumber } from './economy.mjs';
 
-export function notice(s,title,body) {
-  record(s,title+' · '+body);
+export function notice(s,title,body,before) {
+  record(s,title+' · '+body,before);
   s.notices.unshift({id:++s.noticeSeq,title,body});
   s.notices.length=Math.min(12,s.notices.length);
 }
@@ -23,6 +23,7 @@ export function repairQuote(s,id,item=false) {
 }
 
 function restore(s,id,q) {
+  const before=s.stock.slice();
   for (const [k,v] of Object.entries(q.cost)) s.stock[k]-=v;
   if (q.d) {
     q.d.hp++;
@@ -32,7 +33,7 @@ function restore(s,id,q) {
     delete s.ruins[id];
     s.hp[id]=4;
   } else s.hp[id]++;
-  record(s,q.name+(q.ruined?' herbouwd.':' hersteld · +25 procentpunt.'));
+  record(s,q.name+(q.ruined?' herbouwd.':' hersteld · +25 procentpunt.'),before);
 }
 
 export function repair(s,id,item) {

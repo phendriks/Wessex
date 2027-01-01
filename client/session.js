@@ -1,5 +1,6 @@
 let solo=true, me=0, game, world, roster=[], session, credentials, auto, busy=false;
-let scale=1, dx=0, dy=0, pan=null, skipClick=false, preview=false;
+const startingScale=.78;
+let scale=startingScale, dx=0, dy=0, pan=null, skipClick=false, preview=false;
 let profile={xp:0,items:[]}, auth, view='', sub=0, timer;
 const stages=['Hoeve','Gehucht','Dorp','Marktstad','Burcht','Kathedraalstad'];
 const phase=s=>s.level[17]?5:s.level[16]?4:s.level[10]?3:s.level[6]?2:s.level[2]?1:0;
@@ -10,13 +11,14 @@ const ended=()=>!!world.end;
 const localKey='wessex-1300-v2';
 
 function local(reset=false,seal=0) {
-  page='map';
+  page='village';
+  if(reset){panelState.room='';railState.room=null;try{localStorage.removeItem('wx:cards:local-1150')}catch{}}
   solo=true;
   me=0;
   let save;
   try { save=JSON.parse(localStorage.getItem(localKey)) } catch {}
   world=(!reset && save) || createWorld(0,1150);
-  if (!world.players.length) {world.version=3;join(world,'Dunmere',seal,0)}
+  if (!world.players.length) {world.version=4;join(world,'Dunmere',seal,0)}
   game=world.players[0].s;
   migrateTurns(world);
   beginTurn(world,game,nowLocal());
@@ -82,7 +84,7 @@ async function enter(op) {
   const name=$('tribe').value.trim(),seal=Number($('seal').value);
   if (op!=='resume' && !name) throw Error('Vul eerst je dorpsnaam in.');
   let data;
-  try { data=await remote({...next,version:3,op:op==='resume'?'sync':op,name,seal,mods}) }
+  try { data=await remote({...next,version:4,op:op==='resume'?'sync':op,name,seal,mods}) }
   catch (error) {
     if (op==='resume' && saved===key && /verwijderd|niet gevonden|klopt niet/.test(error.message)) forget(room);
     throw error;
@@ -118,6 +120,37 @@ async function account(op) {
 }
 
 function suggest() {
+  if(game.academy){
+    // Establish the production chain before spending construction materials on prestige.
+    const order=[1,2,5,4,6,3,7,8,11,10,16,17,9,12,13,14,15,18];
+    if(!game.academy.active){
+      const id=order.find(k=>quote(world,game,'learn',k)?.ready);
+      if(id)return {op:'learn',id};
+    }
+    const plan=[[2,1],[4,1],[0,2],[1,2],[7,1],[6,1],[8,1],[7,2],[8,2],
+      [6,2],[9,1],[10,1],[13,1],[0,3],[12,1],[8,3],[7,3],[9,2],[3,2],[5,1],[4,2],[11,1],[14,1],[15,1],[16,1],[17,1]];
+    for(const [id,n] of plan){
+      if(game.level[id]>=n)continue;
+      if([15,16,17].includes(id)&&!game.learned.includes(15))continue;
+      if(quote(world,game,'build',id)?.ready)return {op:'build',id};
+    }
+    if(game.level[10]&&tradeLeft(game)&&game.stock[12]<190&&game.stock[10]>=85&&game.stock[13]>=600){
+      const amount=Math.min(50,tradeMax(game));
+      return {op:'exchange',give:10,want:12,amount,expected:exchangeYield(world,game,10,12,amount)};
+    }
+    if(game.level[10]&&tradeLeft(game)&&game.stock[9]<400){
+      const give=[1,4,8].find(i=>game.stock[i]>350);
+      const amount=tradeMax(game);
+      if(give!==undefined)return {op:'exchange',give,want:9,amount,expected:exchangeYield(world,game,give,9,amount)};
+    
+    }
+    if(game.level[10]&&tradeLeft(game)&&game.stock[10]>=80&&game.stock[13]>=650&&game.stock[9]<400){
+      const amount=Math.min(50,tradeMax(game));
+      return {op:'exchange',give:10,want:9,amount,expected:exchangeYield(world,game,10,9,amount)};
+    }
+    if(canSellWool())return {op:'sell',give:10,amount:Math.min(50,tradeMax(game))};
+    return {op:'next'};
+  }
   // Save construction materials for the foundry and the manor.
   const plan=[[2,1],[4,1],[0,2],[1,2],[3,2],[6,1],[5,1],
     [7,1],[8,2],[7,2],[10,1],[9,1],[11,1],[13,1],[12,1],
@@ -139,6 +172,9 @@ function suggest() {
   return {op:'next'};
 }
 
+function canSellWool(){
+  return game.level[10]&&game.stock[10]>70&&game.stock[13]<700&&tradeLeft(game)>0;
+}
 function nextRequirement(id) {
   const prior=studies[id].requires.find(key=>!game.learned.includes(key));
   return prior===undefined?id:nextRequirement(prior);
@@ -150,14 +186,14 @@ function simulateDay() {
     if (game.favor<cap(world) && game.days.favor!==day()) play(world,0,{op:'favor'},nowLocal());
   }
   if (age(turnNumber(game))>=2 && game.days.free!==day()) {
-    const id=[13,8,12,6,7,16,15,11,10,9,2,0,1,3].find(i=>
+    const id=(game.academy?[0,8,7,13,12,6,1,2,10,9,11,15,16,3]:[13,8,12,6,7,16,15,11,10,9,2,0,1,3]).find(i=>
       game.level[i] && quote(world,game,'build',i)?.lock==='');
     if (id!==undefined) play(world,0,{op:'free',id},nowLocal());
   }
 }
 
 
-function simulateTurn() {
+function simulateTurn(court=true) {
   if(game.hp){
     while(occupied(game)) play(world,0,{op:'answer',id:unresolved(game).id,pay:canPay(game,tribute(game))&&game.level[18]>=2},nowLocal());
     if(world.end)return;
@@ -169,10 +205,11 @@ function simulateTurn() {
     for(const id of [18,19]){
       const k=buildings[id].study;
       const a=game.learned.includes(k)?{op:'build',id}:{op:'learn',id:k};
-      if(actionsLeft(game)&&quote(world,game,a.op,a.id)?.ready)play(world,0,a,nowLocal());
+      if(game.academy&&game.level[id]>=1&&game.level[8]<2)continue;
+      if((!game.academy||a.op==='build')&&actionsLeft(game)&&quote(world,game,a.op,a.id)?.ready)play(world,0,a,nowLocal());
     }
   }
-  simulateDay();
+  if(court)simulateDay();
   while (!world.end && pendingMoments(game).length && (game.history||game.finds).length<99) {
     play(world,0,{op:'unveil'},nowLocal());
   }
@@ -181,6 +218,7 @@ function simulateTurn() {
     if (next.op==='next') break;
     play(world,0,next,nowLocal());
   }
+  if(!world.end&&game.academy&&canSellWool())play(world,0,{op:'sell',give:10,amount:Math.min(50,tradeMax(game))},nowLocal());
   if (!world.end) play(world,0,{op:'next'},nowLocal()+rules.interval);
 }
 
@@ -201,11 +239,13 @@ async function command(a) {
   } else {
     apply(await remote({...credentials,...a,seq:session.seq,turn:old,period:game.pace.period}));
   }
+  if(a.op==='guide')return;
   if (a.op==='start') { closeView(); notify('Het spel is gestart.'); return }
   if (['prepare','kick'].includes(a.op)) { show('friends',0,true); return report(a.op==='kick'?'Speler verwijderd.':'Dorp opgeslagen.') }
   if (['repair','restoreItem','hire','answer'].includes(a.op)) closeView();
   if (ended() && a.op!=='sync') return show('friends');
   if (a.op==='unveil' && game.finds.length>previous) {
+    collapseCard('relics');
     navigate('village');
     notify(relics[game.finds.at(-1)-1]+' · +1 aanzien');
     return;
