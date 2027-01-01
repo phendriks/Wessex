@@ -1,8 +1,11 @@
 const roman=['–','I','II','III','IV'];
 const tabs=['map','village','book','trade','log'];
+const visibleBuildings=()=>buildings.slice(0,game.level.length);
+const visibleStudies=()=>studies.slice(0,game.hp?18:16);
+const marketBlocked=()=>ended()||!game.open||!tradeLeft(game)||occupied(game);
 const canTrade=()=>game.learned.includes(8) && game.level[10]>0;
 let page='map';
-const compactNames=['Houtkamp','Groeve','Akkers','Hoeve','Jachthut','Burgerhuis','Mijn','Kleiput','Bakoven','Weide','Handelspost','Kapel','Bronsoven','Wolfoven','Pastorie','Kerk','Landhuis','Kathedraal'];
+const compactNames=['Houtkamp','Groeve','Akkers','Hoeve','Jachthut','Burgerhuis','Mijn','Kleiput','Bakoven','Weide','Handelspost','Kapel','Bronsoven','Wolfoven','Pastorie','Kerk','Landhuis','Kathedraal','Gerechtshof','Rentmeester'];
 const tip=text=>`data-tip="${esc(text)}" aria-label="${esc(text)}"`;
 const shortage=q=>Object.entries(q.cost).map(([key,n])=>{
   const diff=n-game.stock[key];
@@ -14,6 +17,8 @@ function reason(q) {
 
 // The atlas is shared by the map, the building palette and the close-up.
 function buildingArt(id) {
+  if(id===18)return tile(1,3);
+  if(id===19)return tile(2,2);
   const sprite=[2,3,5,1,0,0,4,7,8,10,11,0,0,0,0,0,0,0][id];
   if (id===12 || id===13) {
     const iron=id===13;
@@ -60,12 +65,13 @@ function netForecast() {
   const projected=structuredClone(game);
   projected.turn=turnNumber(game);
   projected.open=true;
+  if(projected.hp)maintenance(projected);
   harvest({...world},projected,false);
   return projected.stock.map((v,i)=>Number((v-game.stock[i]).toFixed(10)));
 }
 
 function stockHint(i,amount) {
-  const change=amount.toLocaleString('nl-NL',{maximumFractionDigits:10,signDisplay:'always'});
+  const change=amount.toLocaleString('nl-NL',{maximumFractionDigits:2,signDisplay:'always'});
   return goods[i]+' · '+fmt(game.stock[i])+'\n'+change+' per beurt (netto)';
 }
 
@@ -80,9 +86,9 @@ function statusBar() {
     return `<span tabindex="0" ${tip(stockHint(i,forecast[i]))}>${signet}<span><small>${goods[i]}</small><b>${fmt(game.stock[i])}</b></span></span>`;
   }).join('');
   $('stock').classList.toggle('many',$('stock').childElementCount>8);
-  $('people').innerHTML=`<button data-do="village" ${tip('Inwoners · '+demand(world,game)+' voedsel per beurt\n'+game.people.map((n,i)=>namesPopulation[i]+' '+n).join(' · '))}>
+  $('people').innerHTML=`<button data-do="village" ${tip('Inwoners · '+demand(world,game)+' voedsel per beurt\n'+[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>namesPopulation[i]+' '+n).join(' · '))}>
     ${icon('people',20)}<span><small>Inwoners</small><b>${game.pop}</b></span>
-    <span class="classes">${game.people.map((n,i)=>`<span>${namesPopulation[i]} <b>${n}</b></span>`).join('')}</span></button>`;
+    <span class="classes">${[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>`<span>${namesPopulation[i]} <b>${n}</b></span>`).join('')}</span></button>`;
 }
 function inspectStock() {
   $('stock').scrollLeft=0;
@@ -92,6 +98,7 @@ function inspectStock() {
 
 function buildTile(b,id) {
   const level=game.level[id], q=quote(world,game,'build',id);
+  if (game.hp?.[id]===0) return rubble(id,'plot');
   const ready=q?.ready&&!unavailable();
   const n=level+Number(!!q);
   const displayed=level||1;
@@ -99,22 +106,22 @@ function buildTile(b,id) {
     q?'Bouwkosten · '+shortage(q):'Hoogste niveau',
     'Vereisten · '+requirements(id,n),q?reason(q):''].filter(Boolean).join('\n');
   return `<button class="plot ${level?'built':''} ${ready?'ready':'blocked'}" data-do="${ready?'build':'peek'}:${id}" ${tip(help)}>
-    ${buildingArt(id)}<small>${compactNames[id]} ${roman[displayed]} - ${b.levels[displayed-1].label}</small>
+    ${buildingArt(id)}${battery(game.hp?.[id])}<small>${compactNames[id]} ${roman[displayed]} - ${b.levels[displayed-1].label}</small>
     ${level?'<b class="rank">'+roman[level]+'</b>':''}
     ${ready?'<i>+</i>':q?.lock?icon('lock',11):''}</button>`;
 }
 
 function sidebar() {
-  const focus=studies.map((t,id)=>({t,id,q:quote(world,game,'learn',id)}))
+  const focus=visibleStudies().map((t,id)=>({t,id,q:quote(world,game,'learn',id)}))
     .filter(x=>x.q&&!x.t.requires.some(key=>!game.learned.includes(key)))
     .sort((a,b)=>Number(b.q.ready)-Number(a.q.ready)||a.id-b.id).slice(0,3);
   const known=game.learned.length-1;
-  return `<div class="railTitle"><h2>${icon('book',18)} Kennis</h2><button data-do="book">${known}/${studies.length-1} ${icon('arrow',15)}</button></div>
-    <div class="progress"><i style="width:${100*known/(studies.length-1)}%"></i></div>
+  return `<div class="railTitle"><h2>${icon('book',18)} Kennis</h2><button data-do="book">${known}/${visibleStudies().length-1} ${icon('arrow',15)}</button></div>
+    <div class="progress"><i style="width:${100*known/(visibleStudies().length-1)}%"></i></div>
     <div class="research">${focus.map(({t,id,q})=>`<button data-do="book:${id}" ${tip(t.name+'\n'+shortage(q)+'\n'+reason(q))}>
     ${glyph(id)}<span>${t.name}</span><small>${q.lock?'Tijdperk '+roman[t.era+1]:q.ready&&!unavailable()?'Klaar':'Bekijken'}</small></button>`).join('')||'Alle kennis ontdekt'}</div>
-    <div class="railTitle"><h2>${icon('build',18)} Gebouwen</h2><small>${game.level.filter(Boolean).length}/${buildings.length}</small></div>
-    <div class="plots">${buildings.map(buildTile).join('')}</div>
+    <div class="railTitle"><h2>${icon('build',18)} Gebouwen</h2><small>${game.level.filter(Boolean).length}/${game.level.length}</small></div>
+    <div class="plots">${visibleBuildings().map(buildTile).join('')}</div>
     <div class="railNote">+ Bouwen of verbeteren · 1 actie</div>`;
 }
 

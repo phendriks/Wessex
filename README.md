@@ -6,13 +6,25 @@ Kies **Online spelen**, geef je dorp een naam en kies een dorpszegel. Deel de we
 
 ## Een beurt spelen
 
-Je ontvangt je opbrengst automatisch bij de beurtstart. Je kunt maximaal drie acties doen. Bouwen, onderzoeken, handelen en een bedevaart kosten elk één actie. **Volgende beurt** rondt de beurt af, ook als je nog acties over hebt.
+Je ontvangt je opbrengst automatisch bij de beurtstart. Je kunt maximaal drie acties doen. Bouwen, onderzoeken, herstellen en een bedevaart kosten elk één actie. **Volgende beurt** rondt de beurt af, ook als je nog acties over hebt.
 
-Elk tijdvak van acht uur geeft vier beurten vanaf de spelstart. Ongebruikte beurten stapelen niet. Volgende beurt en Overlaten tellen als activiteit. Vijf volledige tijdvakken achter elkaar zonder activiteit betekent verwijdering. De host kan ook via de ranglijst spelers verwijderen. Als de host vervalt, neemt de actieve speler met het laagste stoelnummer het over. De eerste met 100 aanzien wint. Anders telt de hoogste score als iedereen 200 beurten heeft afgerond.
+Elk tijdvak van acht uur geeft drie beurten vanaf de spelstart. Ongebruikte beurten stapelen niet. Volgende beurt en Overlaten tellen als activiteit. Vijf volledige tijdvakken achter elkaar zonder activiteit betekent verwijdering. De host kan ook via de ranglijst spelers verwijderen. Als de host vervalt, neemt de actieve speler met het laagste stoelnummer het over. De eerste met 100 aanzien wint. Anders telt de hoogste score als iedereen 200 beurten heeft afgerond.
 
 De browser onthoudt het laatst gespeelde dorp. Bij de herstelvraag verwijdert Nee ook de bijbehorende lokale privécode. De wereld blijft bestaan.
 
-Hofgeschenken zijn gratis. Een bijzonder moment geeft één onthulling bij Verzamelingen. Je vondst krijgt een vaste plek in Dorp en levert 1 aanzien op. Bij de handelspost kun je verkopen, direct ruilen tegen 20% handelskosten of een aanbod aan andere spelers doen. Een e-mailadres is optioneel voor een blijvende collectie en kroniekpunten.
+Hofgeschenken zijn gratis. Een bijzonder moment geeft één onthulling bij Verzamelingen. Je vondst krijgt een vaste plek in Dorp en levert 1 aanzien op. Bij de handelspost kun je verkopen, direct ruilen tegen 20% handelskosten of een aanbod aan andere spelers doen. Een vondst is per speler één keer per wereld beschikbaar. Zolang je haar bezit, krijg je ook 0,05 aanzien per beurt. Schade vermindert beide bonussen.
+
+## Rovers en herstel
+
+Nieuwe werelden gebruiken versie 3. Bestaande werelden houden hun eigen regels. De klok begint bij Start Game. Na acht uur handelt de server openstaande invallen en resterende beurten af. Hofbezoek, inhuur en onthullen blijven handmatig.
+
+Vanaf beurt 6 dreigen invallen. Gerechtelijkheid opent het gerechtshof. Niveau II laat je afkopen, ook automatisch bij afwezigheid en voldoende voorraad. Niveau III onthult de opdrachtgever en laat je één groep per tijdvak inhuren. Elke groep bezoekt een dorp hoogstens eens per 24 uur. Inhuur en verdediging kosten geen actie. Handel heeft een eigen limiet van één transactie per niveau per beurt. Schade beperkt de partijgrootte.
+
+Domeinbeheer opent het rentmeestershuis. Herstel kost per kwart een kwart van de kosten van de bouwlaag, per grondstof naar boven afgerond. Automatisch herstel is instelbaar. Herbouw puin zelf op het oude niveau. Een verwoest voorwerp is definitief verloren.
+
+## Spelregels onderhouden
+
+Pas de balans aan in `catalog.mjs` onder `frontier`. De server gebruikt `calendar.mjs` voor het tijdvak, `raids.mjs` voor aanvallen en `maintenance.mjs` voor schade en herstel. De kloktaak en spelverzoeken gebruiken dezelfde tijdcontrole. Een revisiecontrole beschermt elke wereld tegen gelijktijdige wijzigingen. Houd de volgorde van bestaande gebouw- en kennisnummers intact.
 
 ## Ontwikkelen
 

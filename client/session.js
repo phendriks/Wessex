@@ -16,7 +16,7 @@ function local(reset=false,seal=0) {
   let save;
   try { save=JSON.parse(localStorage.getItem(localKey)) } catch {}
   world=(!reset && save) || createWorld(0,1150);
-  if (!world.players.length) join(world,'Dunmere',seal,0);
+  if (!world.players.length) {world.version=3;join(world,'Dunmere',seal,0)}
   game=world.players[0].s;
   migrateTurns(world);
   beginTurn(world,game,nowLocal());
@@ -82,7 +82,7 @@ async function enter(op) {
   const name=$('tribe').value.trim(),seal=Number($('seal').value);
   if (op!=='resume' && !name) throw Error('Vul eerst je dorpsnaam in.');
   let data;
-  try { data=await remote({...next,op:op==='resume'?'sync':op,name,seal,mods}) }
+  try { data=await remote({...next,version:3,op:op==='resume'?'sync':op,name,seal,mods}) }
   catch (error) {
     if (op==='resume' && saved===key && /verwijderd|niet gevonden|klopt niet/.test(error.message)) forget(room);
     throw error;
@@ -135,7 +135,7 @@ function suggest() {
     if (quote(world,game,act.op,act.id)?.ready) return act;
     if ([8,13,12,16].includes(id)) break;
   }
-  if (game.level[10] && game.stock[10]>100 && game.stock[13]<2000) return {op:'sell',give:10,amount:50};
+  if (game.level[10] && game.stock[10]>100 && game.stock[13]<2000) if(tradeLeft(game)>0)return {op:'sell',give:10,amount:Math.min(50,tradeMax(game))};
   return {op:'next'};
 }
 
@@ -158,8 +158,22 @@ function simulateDay() {
 
 
 function simulateTurn() {
+  if(game.hp){
+    while(occupied(game)) play(world,0,{op:'answer',id:unresolved(game).id,pay:canPay(game,tribute(game))&&game.level[18]>=2},nowLocal());
+    if(world.end)return;
+    game.upkeep=!!game.level[19];
+    for(const id of [2,0,1,7,8,4,19,18,16,6,13,12]){
+      const q=repairQuote(game,id);
+      if(q&&actionsLeft(game)&&canPay(game,q.cost)){play(world,0,{op:'repair',id},nowLocal());break}
+    }
+    for(const id of [18,19]){
+      const k=buildings[id].study;
+      const a=game.learned.includes(k)?{op:'build',id}:{op:'learn',id:k};
+      if(actionsLeft(game)&&quote(world,game,a.op,a.id)?.ready)play(world,0,a,nowLocal());
+    }
+  }
   simulateDay();
-  while (!world.end && pendingMoments(game).length && game.finds.length<99) {
+  while (!world.end && pendingMoments(game).length && (game.history||game.finds).length<99) {
     play(world,0,{op:'unveil'},nowLocal());
   }
   while (!world.end && actionsLeft(game)>0) {
@@ -185,10 +199,11 @@ async function command(a) {
     persist();
     paint();
   } else {
-    apply(await remote({...credentials,...a,seq:session.seq,turn:old}));
+    apply(await remote({...credentials,...a,seq:session.seq,turn:old,period:game.pace.period}));
   }
   if (a.op==='start') { closeView(); notify('Het spel is gestart.'); return }
   if (['prepare','kick'].includes(a.op)) { show('friends',0,true); return report(a.op==='kick'?'Speler verwijderd.':'Dorp opgeslagen.') }
+  if (['repair','restoreItem','hire','answer'].includes(a.op)) closeView();
   if (ended() && a.op!=='sync') return show('friends');
   if (a.op==='unveil' && game.finds.length>previous) {
     navigate('village');

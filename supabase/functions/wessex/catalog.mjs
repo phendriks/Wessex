@@ -121,3 +121,29 @@ export const buildings = [
   ])
 ];
 
+
+export const frontier = Object.freeze({
+  turns:3, limit:[0,60,100,150,220], gangs:['Wolf','Raaf','Everzwijn'],
+  fees:[10,28,55,30], chances:[.85,.22,.60,.25],
+  jobs:['Grondstoffen roven','Voorwerp stelen','Inwoner ontvoeren','Inwoner vermoorden'],
+  buying:[16,22,28,34], loot:[12,16,20,24], damage:.32, itemIncome:.05,
+  research:[16,25], construction:[[20,60,106],[32,78,125]],
+  phases:['Vestiging','Uitwisseling','Organisatie','Gezag']
+});
+studies.push(
+  {name:'Gerechtelijkheid',cost:{0:55,1:35},requires:[3],era:0},
+  {name:'Domeinbeheer',cost:{0:50,1:45},requires:[5],era:0}
+);
+buildings[10].levels.push({label:'Jaarmarkt',cost:{9:450,12:160,11:100,13:100},value:75});
+buildings.push(
+  line('Gerechtshof',16,[
+    ['Dorpswacht',{0:65,1:50},1],['Vierschaar',{0:90,9:45},2],['Grafelijk hof',{9:90,12:20,13:30},3]
+  ]),
+  line('Rentmeestershuis',17,[
+    ['Werf',{0:75,1:60},1],['Bouwloods',{9:60,10:25},2],['Ambachtshof',{9:120,12:30},3]
+  ])
+);
+export const health=(s,i)=>(s.hp?.[i]??4)/4;
+export const tradeMax=s=>s.hp?Math.floor(frontier.limit[s.level[10]]*health(s,10)):100000;
+export const tradeLeft=s=>s.hp?Math.max(0,s.level[10]-s.traded):Math.max(0,rules.actions-s.used);
+export const windowSize=s=>s.hp?frontier.turns:rules.windowTurns;

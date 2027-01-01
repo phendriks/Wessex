@@ -3,7 +3,7 @@ function opportunities() {
     .filter(id=>quote(world,game,op,id)?.ready);
   const build=ready(buildings,'build');
   const learn=ready(studies,'learn');
-  const trade=!unavailable() && canTrade() && (game.stock.slice(0,13).some(n=>n>=1) ||
+  const trade=!marketBlocked() && canTrade() && (game.stock.slice(0,13).some(n=>n>=1) ||
     session.offers.some(o=>o.from!==me && game.stock[o.want]>=o.ask));
   const visit=!solo && !unavailable() && game.turn-game.lastVisit>=10 &&
     roster.some(r=>r.id!==me&&(r.level[15]||r.level[17]));
@@ -23,12 +23,13 @@ function shortcut(action,symbol,label,count) {
 
 function turnBar() {
   const {build,learn,trade,visit,gifts}=opportunities();
-  const waiting=ended()||game.turn>=rules.turns||game.finds.length===99?0:pendingMoments(game).length;
+  const waiting=ended()||game.turn>=rules.turns||(game.history||game.finds).length===99?0:pendingMoments(game).length;
   const next=suggest();
   const construction=next.op==='build'?next.id:build[0];
   const research=next.op==='learn'?next.id:learn[0];
   const toBuild='detail:'+construction, toLearn='study:'+research;
   const links=[shortcut('bonus','crown','Aan het hof'+(gifts?' · '+gifts+' beschikbaar':''),gifts)];
+  if (game.hp&&!inLobby()) links.unshift(shortcut('sheriff','shield','Rovers en gerechtshof',game.raids.filter(o=>o.active).length));
   if (waiting) links.push(shortcut('relics','star','Onthul een voorwerp',waiting));
   if (build.length) links.push(shortcut(toBuild,'build','Bouwen · '+buildingTitle(construction,game.level[construction]+1),build.length));
   if (learn.length) links.push(shortcut(toLearn,'book','Onderzoeken · '+studies[research].name,learn.length));
@@ -40,6 +41,7 @@ function turnBar() {
   const active=!ended()&&game.open;
   if (inLobby()) { hint=session.host===me?'Open de lobby om het spel te starten':'Wachten op de host · Dorp voorbereiden';link='friends' }
   else if (ended()) hint='Eindstand · '+world.end.reason;
+  else if(occupied(game)){hint='Beantwoord de inval';link='defend'}
   else if (waiting) {
     hint='Onthul je voorwerp · '+pendingMoments(game)[0].title;
     link='relics';
@@ -67,7 +69,7 @@ function turnBar() {
   const event=eventAt(world,turnNumber(game));
   const note=inLobby()?'Deel de wereldcode vóór de start.':!solo&&!ended()?'Tijdvak van 8 uur · '+game.pace.strikes+'/5 strikes'+(game.hungry?' · Voedseltekort':event>=0?' · '+events[event]:''):game.hungry?'Voedseltekort · −15% productie':event>=0?events[event]:
     active?'Je ontvangt automatisch grondstoffen bij de beurtstart.':'';
-  const empty=!waiting && (!actionsLeft(game)||!(build.length||learn.length||trade||visit||gifts));
+  const empty=!waiting && !trade && (!actionsLeft(game)||!(build.length||learn.length||visit||gifts));
   const counter=`<div class="actionCount" aria-label="${actionsLeft(game)} acties over">
     <strong>${actionsLeft(game)}/${rules.actions}</strong> acties over</div>`;
   $('task').innerHTML=`<div class="advice"><small>${ended()?'Spel afgelopen':'Suggestie'}</small>

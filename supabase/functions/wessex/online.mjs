@@ -1,3 +1,4 @@
+import { cancelOrders } from './raids.mjs';
 import { rules, seals } from './catalog.mjs';
 import { village } from './economy.mjs';
 import { check, finish, integer, beginTurn } from './world.mjs';
@@ -28,11 +29,12 @@ export function seat(w,key,name,seal) {
   return id;
 }
 
-function remove(w,id,reason) {
+export function remove(w,id,reason) {
   const p=w.players[id];
   p.s.pace.removed=reason;
   p.s.open=false;
   p.seq++;
+  if(p.s.hp) cancelOrders(w,id);
   w.offers=w.offers.filter(o=>o.from!==id);
 }
 

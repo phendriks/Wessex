@@ -1,0 +1,37 @@
+/* Decisions stay independent of the modal reference pages. */
+#decisionDock{display:flex;gap:6px;overflow-x:auto;background:var(--linen);padding:4px 12px;border-top:1px solid #c8c0ab;max-width:100vw}
+#decisionDock:empty,#decisionDeck:empty{display:none}
+#decisionDock button{padding:4px 9px;border:1px solid #a68b62;border-radius:4px;background:#fff2cf;flex:none;font-size:12px}
+#decisionDock button[data-key^=attack]{background:#80371f;color:white}
+#decisionDeck{position:fixed;inset:auto 16px 21% auto;max-width:calc(100vw - 32px);display:flex;align-items:end;gap:10px;overflow-x:auto;z-index:6;pointer-events:none}
+.choice{pointer-events:auto;background:#fffdf3;width:min(306px,calc(100vw - 32px));height:min(306px,61vh);border:1px solid #7d693f;box-shadow:0 6px 18px #3c270b40;flex:none;display:flex;flex-direction:column;border-radius:6px;overflow:hidden;font-size:14px}
+.choiceTitle{padding:8px 10px;display:flex;align-items:center;background:#294537;color:#fffbef;gap:6px}
+.choiceTitle strong{margin-right:auto;font:600 16px Georgia}
+.choiceTitle button{width:24px;height:24px;color:inherit}
+.choiceTitle [aria-pressed=true]{color:#ffca59}
+.choiceBody{overflow:auto;padding:12px;line-height:1.45}
+.choiceBody p{margin:4px 0 10px}
+.choiceBody button{display:block;width:100%;margin:7px 0;padding:7px;background:#eee7d4;border:1px solid #ad9f82;border-radius:4px;font-size:13px}
+.choiceBody .primary{background:#264936;color:white}
+.choiceBody select{padding:5px;max-width:100%}
+.choiceBody input[type=checkbox]{width:auto;margin:0 7px 0 0;accent-color:#305941}
+.raidTime{font-weight:bold;color:#9e451d}
+.battery{line-height:0;position:absolute;z-index:3;left:50%;bottom:0;transform:translateX(-50%);width:22px;height:7px;border:1px solid #141713;background:linear-gradient(to right,#151915 calc(var(--cells)*25%),#fff9e3 0);box-shadow:0 0 0 1px #fff9e3;border-radius:1px}
+.battery:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 4px,#f6ebd9 4px 5px)}
+.battery:before{content:'';position:absolute;right:-3px;top:1px;width:2px;height:3px;background:black}
+.plot .battery{bottom:auto;top:37px}.lot .battery{bottom:8%}.sat .battery{scale:.75}
+.rubble{display:inline-block;transform:scaleY(.62);filter:grayscale(1);--size:inherit}
+.rubble .town{--size:inherit}
+.wreck small{font-size:10px;color:#75361b;white-space:nowrap;background:#fff7de}
+.civic{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.civic button{border:1px solid #aaa58c;border-radius:3px;background:#fffdf4;padding:7px}
+#date.onlineDate{width:211px}
+#date.onlineDate #clock{font-size:11px}
+@media(max-width:760px){
+ #date.onlineDate{width:113px}
+ #decisionDeck{bottom:23%;scroll-snap-type:x mandatory}
+ .choice{scroll-snap-align:start}
+ .plot .battery{top:26px}
+ #decisionDock{padding:2px 6px}
+ #decisionDock button{font-size:11px}
+}

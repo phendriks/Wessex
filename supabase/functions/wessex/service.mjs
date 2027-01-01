@@ -1,3 +1,6 @@
+import { advanceFrontier } from './calendar.mjs';
+import { tradeMax } from './catalog.mjs';
+import { occupied } from './raids.mjs';
 import { check, createWorld, migrateTurns, beginTurn, play, available, dayAt } from './world.mjs';
 import { hostId, lobby, advance, seat, manage } from './online.mjs';
 import { rules } from './catalog.mjs';
@@ -7,14 +10,21 @@ export function publicView(w,me,room,now,account) {
   const {s,seq,uid}=w.players[me];
   const {blocked,...state}=s;
   const {start,period}=s.pace;
+  if(s.hp){
+    state.raids=s.raids.filter(o=>o.active).map(({id,gang,k,by,active})=>({id,gang,k,by,active}));
+    state.routes=s.raids.map(o=>o.gang);
+    if(s.deferred)state.routes.push(s.deferred.gang);
+    delete state.deferred;
+    delete state.visits;
+  }
   return {
     host:hostId(w),lobby:lobby(w),revision:w.rev??0,
     reset:start===null?null:start+(period+1)*rules.windowMs,
     room,me,seq,now,state,linked:!!uid, ...account,
-    world:{start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
-    balance:available(w,s,now),day:dayAt(w,start===null?0:now),offers:w.offers,
+    world:{version:s.hp?3:2,start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
+    balance:available(w,s,now),day:dayAt(w,start===null?0:now),offers:w.offers.map(o=>({...o,paused:occupied(w.players[o.from].s)||o.amount>tradeMax(w.players[o.from].s)})),
     roster:w.players.map(({s},id)=>({
-      id,strikes:s.pace.strikes,removed:!!s.pace.removed,name:s.name,pop:population(s),turn:turnNumber(s),level:s.level,slots:s.slots,fame:s.stock[15]
+      id,hp:s.hp,ruins:s.ruins,strikes:s.pace.strikes,removed:!!s.pace.removed,name:s.name,pop:population(s),turn:turnNumber(s),level:s.level,slots:s.slots,fame:s.stock[15]
     })).filter(r=>!r.removed)
   };
 }
@@ -36,6 +46,14 @@ export async function handle(a,uid,rpc,now=Date.now()) {
   }
   const room=a.room;
   check(typeof room==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(room),'Controleer de wereldcode.');
+  // Public wake-up only advances a due clock. No caller-supplied time or game data is returned.
+  if(a.op==='tick'){
+    const {world}=await rpc('wx_read',{code_in:room,user_in:null});
+    if(world?.players[0]?.s.hp&&advanceFrontier(world,now,random)){
+      await rpc('wx_commit',{code_in:room,doc:world});
+    }
+    return {ok:true};
+  }
   check(typeof a.key==='string' && /^[a-f0-9]{48}$/.test(a.key),'Controleer je privécode.');
   const key=await digest(room+'|'+a.key);
   for (let retry=0;retry<5;retry++) {
@@ -46,12 +64,13 @@ export async function handle(a,uid,rpc,now=Date.now()) {
       check(a.op==='create','Wereld niet gevonden.');
       w=createWorld(now,Math.floor(random()*1000000),a.mods,xp);
     }
+    w.version=(data.world?w.players[0]?.s.hp:a.version===3)?3:2;
     let me=w.players.findIndex(p=>p.key===key);
     if (w.players.some(p=>p.s.blocked?.includes(key))) throw Error('Je bent door de host verwijderd.');
     const entering=['create','join'].includes(a.op);
     check(me>=0 || (entering && (a.op==='join' || !data.world)),'Wereldcode of privécode klopt niet.');
     const migrated=migrateTurns(w);
-    let changed=advance(w,now)||migrated;
+    let changed=(w.version===3?advanceFrontier(w,now,random):advance(w,now))||migrated;
     const commit=async()=>{
       if (!await rpc('wx_commit',{code_in:room,doc:w})) return false;
       w.rev=(w.rev??-1)+1;
@@ -69,10 +88,12 @@ export async function handle(a,uid,rpc,now=Date.now()) {
     const p=w.players[me];
     if (p.s.pace.removed) throw Error(p.s.pace.removed==='idle'?
       'Je bent na vijf inactieve tijdvakken verwijderd.':'Je bent door de host verwijderd.');
-    if (!lobby(w) && !w.end && beginTurn(w,p.s,now)) changed=true;
+    if (!lobby(w) && !w.end && beginTurn(w,p.s,now,false,random)) changed=true;
     if (!changed && a.op==='sync' && a.revision===w.rev && a.day===dayAt(w,now)) return {unchanged:true,now};
     if (!entering && a.op!=='sync') {
       check((a.turn===undefined || a.turn===p.s.turn) && a.seq===p.seq,'Dit dorp is al bijgewerkt. Ververs je kaart.');
+      if(p.s.hp && !['start','prepare','kick','link'].includes(a.op))
+        check(a.period===p.s.pace.period,'Nieuw tijdvak. Ververs je dorp.');
       if (['start','prepare','kick'].includes(a.op)) {
         manage(w,me,a,now);
       } else if (a.op==='link') {
@@ -86,7 +107,7 @@ export async function handle(a,uid,rpc,now=Date.now()) {
       changed=true;
     }
     if (changed && !await commit()) continue;
-    const account=uid && p.uid===uid ? {items,xp} : {items:[],xp:0};
+    const account=uid && p.uid===uid ? {items:p.s.hp?[]:items,xp} : {items:[],xp:0};
     return publicView(w,me,room,now,account);
   }
   throw new Error('Andere spelers zijn bezig. Probeer opnieuw.');

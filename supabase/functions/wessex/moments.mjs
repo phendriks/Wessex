@@ -32,13 +32,14 @@ export function migrateFinds(s) {
 }
 
 function grant(w,s,source,rng) {
-  const pool=Array.from({length:99},(_,i)=>i+1).filter(id=>!s.finds.includes(id));
+  const pool=Array.from({length:99},(_,i)=>i+1).filter(id=>!(s.history||s.finds).includes(id));
   if (!pool.length) return;
   const id=pool[Math.floor(rng()*pool.length)];
   const spots=Array.from({length:99},(_,i)=>i).filter(i=>!s.displays.some(d=>d.spot===i));
   const spot=spots[Math.floor(rng()*Math.min(10,spots.length))];
   s.finds.push(id);
-  s.displays.push({id,spot,turn:turnNumber(s),source});
+  if (s.hp) s.history.push(id);
+  s.displays.push({id,spot,turn:turnNumber(s),source,...(s.hp?{hp:4,origin:w.players.findIndex(p=>p.s===s)}:{})});
   // A collectible always awards exactly one point, independent of world modifiers.
   s.stock[15]+=1;
   if (s.stock[15]>=50) w.sprint=true;

@@ -1,10 +1,15 @@
-import { rules, buildings, studies, age, goods, seals } from './catalog.mjs';
+import { frontier, health, rules, buildings, studies, age, goods, seals } from './catalog.mjs';
 
 // turn counts completed turns. Old saves have no open turn yet.
 export const turnNumber = s => s.turn + Number(!!s.open);
 export const actionsLeft = s => s.open ? rules.actions - s.used : 0;
-export const population = s => s.people.reduce((a,b)=>a+b,0);
-export const value = (s,i) => buildings[i].levels[s.level[i]-1]?.value ?? 0;
+export const population = s => s.people.reduce((a,b)=>a+b,0)+Number(!!s.level[18]);
+export function value(s,i) {
+  const v=buildings[i].levels[s.level[i]-1]?.value??0;
+  if (!s.hp || [3,5,14,16].includes(i)) return v;
+  const h=health(s,i);
+  return Array.isArray(v)?v.map(n=>n*h):v*h;
+}
 export const hasMod = (w,id) => w.mods.includes(id);
 export const cap = w => hasMod(w,3) ? 100 : 20; // thousandths
 export const canPay = (s,cost) => Object.entries(cost).every(([i,n])=>s.stock[i]>=n);
@@ -19,10 +24,14 @@ export function record(s,message) {
 export function village(w,name,seal,turn) {
   const s = {
     name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:[4,0,0,0], growth:0,
-    level:buildings.map(()=>0), learned:[0], favor:0, days:{}, coupons:0,
+    level:Array(w.version===3?buildings.length:18).fill(0), learned:[0], favor:0, days:{}, coupons:0,
     hungry:false, blessing:0, lastVisit:-10, trades:0, log:[], finds:[], moments:{}, displays:[], slots:[0,0,0,0],
     automatic:0
   };
+  if (w.version===3) Object.assign(s,{
+    hp:buildings.map(()=>4),ruins:{},hit:{},traded:0,bonusPairs:{},history:[],lost:[],replacements:[],
+    upkeep:false,notices:[],noticeSeq:0,raids:[],nextRaid:6,visits:[-3,-3,-3],hired:-1
+  });
   s.level[0]=s.level[1]=1;
   s.stock[2]=16;
   if (seal===0) {
@@ -56,6 +65,7 @@ export function village(w,name,seal,turn) {
 
 export function quote(w,s,kind,id) {
   const learn=kind==='learn';
+  if (!s.hp && (id>=(learn?16:18)||(!learn&&id===10&&s.level[10]>=3))) return null;
   const b=buildings[id];
   const entry=learn ? studies[id] : b?.levels[s.level[id]];
   if (!entry || (learn && s.learned.includes(id))) return null;
@@ -69,6 +79,12 @@ export function quote(w,s,kind,id) {
   if (!learn && id===15 && !s.level[11]) lock='Eerst een kapel';
   if (!learn && id===17 && !s.level[15]) lock='Eerst een kerk';
   if (!learn && ((id===11 && s.level[15]) || (id===15 && s.level[17]))) lock='Vervangen';
+  if (s.hp) {
+    const min=learn?frontier.research[id-16]:frontier.construction[id-18]?.[s.level[id]];
+    if (min>turnNumber(s)) lock='Vanaf beurt '+min;
+    if (!learn&&id===10&&s.level[10]===3&&!s.learned.includes(14)) lock='Leenstelsel vereist';
+    if (!learn&&s.hp[id]<4) lock=s.hp[id]?'Eerst herstellen':'Eerst herbouwen';
+  }
   const cost={};
   for (const [key,base] of Object.entries(entry.cost)) {
     let n=base;
@@ -123,7 +139,7 @@ function eat(w,s) {
   const capacity=[Math.max(4,value(s,3)),value(s,5),value(s,14),value(s,14)];
   s.growth=Math.min(5,s.growth+(mixed?1.25:1));
   if (s.growth>=5) {
-    const available=capacity.findIndex((limit,i)=>s.people[i]<limit);
+    const available=capacity.findIndex((limit,i)=>health(s,[3,5,14,14][i])===1&&s.people[i]<limit);
     if (available!==-1) {
       s.people[available]++;
       s.growth-=5;
@@ -159,21 +175,33 @@ export function harvest(w,s,auto) {
   processBatch(a,11,value(s,12)*factor,[[6,1],[7,0.5]]);
   processBatch(a,12,value(s,13)*factor,[[5,1]]);
   if (s.seal===2) a[14]+=0.5;
-  if (s.level[11]) {
+  if (s.level[11]||s.level[15]||s.level[17]) {
     const church=s.level[17]?17:s.level[15]?15:11;
     const mult=church===17?[0,2.5,3.2][s.level[17]]:church===15?[0,1.5,1.8][s.level[15]]:1;
-    a[14]+=(value(s,church)+(s.people[2]+s.people[3])*0.5)*mult;
+    a[14]+=(value(s,church)+(s.people[2]+s.people[3])*0.5*health(s,church))*mult;
   }
   if (s.level[16]) {
     const faith=a[14]*(event===2?1.5:1);
     prestige(w,s,0.1+0.25*Math.log1p(a[13])+0.30*Math.log1p(faith)+0.05*s.trades);
+  }
+  if (s.hp) {
+    a[15]+=s.displays.reduce((v,d)=>v+d.hp*frontier.itemIncome/4,0);
+    if (a[15]>=50) w.sprint=true;
+    const capacity=[Math.max(4,value(s,3)),value(s,5),value(s,14),value(s,14)];
+    s.replacements=s.replacements.filter(({id,due,goal})=>{
+      if (s.people[id]>=goal) return false;
+      if (due>number||s.hungry||health(s,[3,5,14,14][id])<1||s.people[id]>=capacity[id]) return true;
+      s.people[id]++;
+      record(s,'Een nieuwe inwoner heeft zich gevestigd.');
+      return false;
+    });
   }
   if (hasMod(w,8) && number%20===0) s.coupons++;
 }
 
 export function prestige(w,s,amount) {
   const race=hasMod(w,10)?(w.sprint?1.5:0.8):1;
-  s.stock[15]+=amount*race*(value(s,16)||1);
+  s.stock[15]+=amount*race*(value(s,16)||1)*health(s,16);
   if (s.stock[15]>=50) w.sprint=true;
 }
 

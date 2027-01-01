@@ -24,7 +24,7 @@ const glyphs={
 };
 function icon(k,n=21){return `<svg class="ico" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`}
 function art(i,cls=''){return `<span class="art ${cls}" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></span>`}
-const fmt=x=>Number(x.toFixed(1)).toLocaleString('nl-NL');
+const fmt=x=>Number(x.toFixed(2)).toLocaleString('nl-NL');
 const sign=x=>x>0?'+'+fmt(x):fmt(x);
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 function btn(action,label,cls='primary',disable=false,title=''){return `<button type="button" class="${cls}" data-do="${action}" ${disable?'disabled':''} ${title?`title="${title}" aria-label="${title}"`:''}>${label}</button>`}
@@ -73,8 +73,8 @@ function where(x,y){return 'left:'+x*scale+'px;top:'+y*scale+'px'}
 // Fixed offsets per slot and building type keep existing buildings in place.
 function district(id){
  const rng=stream(164+id*9581),plots=[];
- for(let i=0;i<18;i++){
-  const angle=((i*5+id*3)%18+rng()*.23)*2*Math.PI/18,r=60+rng()*10;
+ for(let i=0;i<20;i++){
+  const angle=((i*7+id*3)%20+rng()*.23)*2*Math.PI/20,r=60+rng()*10;
   plots.push([Math.cos(angle)*r,Math.sin(angle)*r])
  }
  return plots
@@ -98,13 +98,13 @@ function mapDraw(){
   if(scale>=.72){
    let plots=district(s.id);
    s.level.forEach((v,i)=>{
-    if(!v)return;
+    if(!v&&!s.ruins?.[i])return;
     let [a,b]=plots[i];
     const radius=Math.hypot(a,b);
     const reach=limit(a/radius,b/radius,r)*.67;
     a*=reach/radius;
     b*=reach/radius;
-    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'atlas':'friends'}" title="${benefit(i,v)}" style="${where(x+a,y+b)};--size:${20*scale}px">${buildingArt(i)}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
+    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'atlas':'friends'}" title="${v?benefit(i,v):buildings[i].name+' · puin'}" style="${where(x+a,y+b)};--size:${20*scale}px">${v?buildingArt(i):rubbleArt()}${battery(s.hp?.[i])}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
    })
   }
   if(scale>=.72)[[-94,-22],[96,12],[39,-86],[-47,82]].forEach(([a,b],i)=>{
@@ -120,6 +120,7 @@ function mapDraw(){
  $('pins').classList.toggle('tiny',scale<.4);
  $('pins').innerHTML=pins;
  drawBorders(regions);
+ if(game.hp) drawGangs();
  position()
 }
 function position(){

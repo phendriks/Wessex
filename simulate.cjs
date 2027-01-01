@@ -14,7 +14,7 @@ for (let seal=0;seal<5;seal++) {
   for (let run=0;run<120;run++) {
     let seed=run+436;
     Math.random=()=> (seed=seed*16807%2147483647)/2147483647;
-    world=createWorld(0,run);
+    world=createWorld(0,run);world.version=3;
     join(world,'Dunmere',seal,0);
     game=world.players[0].s;
     while (!world.end) {

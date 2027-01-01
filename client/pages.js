@@ -1,14 +1,14 @@
 // Each building has a fixed place so the village stays familiar as it grows.
 const lots=[[19,27],[80,25],[27,71],[40,51],[10,54],[55,69],[91,48],[69,78],[79,57],
-  [13,83],[54,48],[40,23],[66,36],[88,82],[25,45],[55,18],[42,84],[66,13]];
+  [13,83],[54,48],[40,23],[66,36],[88,82],[25,45],[55,18],[42,84],[66,13],[15,11],[83,86]];
 function settlement() {
   const [x,y]=slots[me];
   const plots=buildings.map((b,id)=>{
     const lv=game.level[id];
-    if (!lv) return '';
+    if (!lv) return game.ruins?.[id]?rubble(id,'lot',lots[id]):'';
     const [u,v]=lots[id];
-    return `<button data-do="detail:${id}" class="lot" style="left:${u}%;top:${v}%" ${tip(benefit(id,lv))}>
-      ${buildingArt(id)}<b class="rank">${roman[lv]}</b><span class="caption">${compactNames[id]} ${roman[lv]}</span></button>`;
+    return `<button data-do="${id===19?'estate':id===18?'sheriff':'detail:'+id}" class="lot" style="left:${u}%;top:${v}%" ${tip(benefit(id,lv))}>
+      ${buildingArt(id)}${battery(game.hp?.[id])}<b class="rank">${roman[lv]}</b><span class="caption">${compactNames[id]} ${roman[lv]}</span></button>`;
   }).join('');
   return `<div class="villageMap" style="--x:${x/plane[0]*100}%;--y:${y/plane[1]*100}%">
     <svg viewBox="0 0 1000 550" preserveAspectRatio="none" aria-hidden="true">
@@ -18,15 +18,15 @@ function settlement() {
       <span>${game.hungry?'Voedseltekort · −15% productie':game.stock[2]&&game.stock[4]?'Gevarieerd eten · +25% groei':'Graan en wild versnellen groei'}</span>
       <span>Gunst +${fmt(game.favor/10)}%</span></div>
     <p>${seals[game.seal]} · ${game.automatic} beurten door de rentmeester</p>
-    ${pilgrimage()}`;
+    ${game.hp?civicControls():''}${pilgrimage()}`;
 }
 
-const positions=[null,[0,1],[0,4],[1,0],[1,4],[1,2],[2,2],[1,1],[2,0],[3,2],[3,3],[3,4],[4,1],[4,2.4],[4,4],[5,3.2]];
+const positions=[null,[0,1],[0,4],[1,0],[1,4],[1,2],[2,2],[1,1],[2,0],[3,2],[3,3],[3,4],[4,1],[4,2.4],[4,4],[5,3.2],[2,0.95],[3,1]];
 const unlocks=id=>buildings.filter(b=>b.study===id).map(b=>b.name).join(' en ');
 const prerequisitesText=t=>t.requires.map(i=>studies[i].name).join(' en ')||'Geen';
 function knowledge() {
   let edges='',nodes='';
-  studies.forEach((t,id)=>{
+  visibleStudies().forEach((t,id)=>{
     if (!id) return;
     const [col,row]=positions[id],x=col*174,y=row*97;
     const q=quote(world,game,'learn',id);
@@ -44,14 +44,14 @@ function knowledge() {
     nodes+=`<button id="study-${id}" class="node ${status}" style="left:${x}px;top:${y}px" data-do="study:${id}" ${tip(help)}>
       <span>${glyph(id)} ${roman[t.era+1]} ${!q?icon('check',14):''}</span><b>${t.name}</b><small>${label}</small></button>`;
   });
-  return `<div class="epochs">${ages.map((name,i)=>`<div class="${age(turnNumber(game))===i?'current':''}"><b>${roman[i+1]} · ${name}</b><small>Vanaf beurt ${[1,48,100,152][i]}</small></div>`).join('')}</div>
+  return `<div class="epochs">${(game.hp?frontier.phases:ages).map((name,i)=>`<div class="${age(turnNumber(game))===i?'current':''}"><b>${roman[i+1]} · ${name}</b><small>Vanaf beurt ${[1,48,100,152][i]}</small></div>`).join('')}</div>
     <p>Volg de lijnen van links naar rechts. Kies een technologie voor de kosten en de gebouwen die je vrijspeelt.</p>
     <div id="branches" tabindex="0" aria-label="Technologieboom"><div class="tree"><svg width="1016" height="470" fill="none" stroke-width="2">${edges}</svg>${nodes}</div></div>
     <div class="key"><span>Ontdekt</span><span>Beschikbaar</span><span>Vergrendeld</span></div>`;
 }
 function researchDetail(id) {
   const t=studies[id], q=quote(world,game,'learn',id);
-  return `<section><h3>${t.name}</h3><p>Tijdperk ${roman[t.era+1]} · ${ages[t.era]}</p>
+  return `<section><h3>${t.name}</h3><p>Tijdperk ${roman[t.era+1]} · ${(game.hp?frontier.phases:ages)[t.era]}</p>
     <p>Voorkennis · ${prerequisitesText(t)}</p><p>Opent · ${unlocks(id)}</p>
     ${q?`<p>${listCost(q.cost)}</p><p>${reason(q)}</p>${btn('learn:'+id,'Onderzoeken · 1 actie','primary',!q.ready||unavailable())}`:
       '<p>Ontdekt</p>'+button('village','Naar Dorp')}</section>`;
@@ -78,22 +78,22 @@ function tradeInput(e) {
     $('ask').value=Math.max(1,Math.round(amount*ratio));
   }
   const ask=Number($('ask').value);
-  const valid=Number.isInteger(amount)&&amount>0&&amount<=100000&&amount<=game.stock[give];
+  const valid=Number.isInteger(amount)&&amount>0&&amount<=tradeMax(game)&&amount<=game.stock[give];
   const received=exchangeYield(world,game,give,want,amount);
   $('revenue').textContent=`Voorraad ${fmt(game.stock[give])} ${goods[give]} · Verkoopwaarde ${fmt(rate*amount)} rijkdom`;
   $('ratio').textContent=give===want?'Kies twee verschillende grondstoffen.':!received?'Bied meer aan voor minstens één stuk.':
     `Je ontvangt ${received} ${goods[want]} · 20% handelskosten, naar beneden afgerond.`;
   $('exchange').dataset.expected=received;
-  $('exchange').disabled=unavailable()||!valid||!received;
-  $('sell').disabled=unavailable()||!valid;
-  $('offer').disabled=solo||unavailable()||!valid||give===want||!Number.isInteger(ask)||ask<1||ask>100000;
+  $('exchange').disabled=marketBlocked()||!valid||!received;
+  $('sell').disabled=marketBlocked()||!valid;
+  $('offer').disabled=solo||marketBlocked()||!valid||give===want||!Number.isInteger(ask)||ask<1||ask>100000;
 }
 function marketView() {
   const partners=roster.filter(r=>!solo&&r.id!==me&&r.level[10]);
   const pick=(key,n)=>`<select aria-label="${key==='give'?'Aanbieden':'Ontvangen'}" id="${key}">${options(goods.slice(0,13),n)}</select>`;
   const number=key=>`<input aria-label="${key==='amount'?'Aantal aanbieden':'Aantal ontvangen'}" type="number" min="1" max="100000" id="${key}" value="10">`;
   return `<section class="exchange"><h2>${icon('trade',18)} Handelspost · ${roman[game.level[10]]}</h2>
-    <p>Verkoop voor rijkdom of ruil direct met de handelspost. Beide kosten 1 actie.</p>
+    <p>${game.hp?tradeLeft(game)+' van '+game.level[10]+' transacties over · maximaal '+tradeMax(game)+' eenheden per partij · geen gewone actie.':'Verkoop en ruil kosten 1 actie.'}</p>
     <div class="offerRow"><b>Ik bied</b>${pick('give',0)}${number('amount')}<button id="sell" data-do="sell" class="secondary">Verkopen</button></div>
     <p id="revenue"></p>
     <div class="offerRow"><b>Ik ontvang</b>${pick('want',1)}<button id="exchange" class="primary" data-do="exchange">Direct ruilen</button></div>
@@ -102,10 +102,10 @@ function marketView() {
     <p>${partners.length?'Handelspartners · '+partners.map(r=>esc(r.name)).join(', '):'Er zijn nog geen andere dorpen met een handelspost.'}</p>
     <p>Gebruik de twee grondstoffen en je inzet van hierboven. Kies zelf hoeveel je terugvraagt.</p>
     <div class="offerRow"><b>Ik vraag</b>${number('ask')}<button id="offer" class="secondary" data-do="offer">Aanbieden</button></div>
-    <small>Een nieuw aanbod vervangt je vorige. Aanbieden of accepteren kost 1 actie.</small>
+    <small>Een nieuw aanbod vervangt je vorige. ${game.hp?'Plaatsen en accepteren kosten ieder één transactie voor wie klikt.':'Aanbieden of accepteren kost 1 actie.'}</small>
 
     ${session.offers.length?`<table><thead><tr><th>Dorp</th><th>Biedt</th><th>Vraagt</th><th></th></tr></thead><tbody>
     ${session.offers.map(o=>`<tr><td>${esc(roster.find(r=>r.id===o.from)?.name)}</td><td>${o.amount} ${goods[o.give]}</td><td>${o.ask} ${goods[o.want]}</td>
-      <td>${o.from===me?'Jouw aanbod':`<button data-do="accept:${o.from}" data-offer="${o.id}" class="secondary" ${unavailable()||game.stock[o.want]<o.ask?'disabled':''}>Accepteren</button>`}</td></tr>`).join('')}</tbody></table>`:'<p>Er staan nog geen aanbiedingen open.</p>'}
-    <small>Na een ruil ontvangen beide dorpen 5 rijkdom en 0,15 aanzien.</small></section>`;
+      <td>${o.from===me?'Jouw aanbod':`<button data-do="accept:${o.from}" data-offer="${o.id}" class="secondary" ${marketBlocked()||o.paused||o.ask>tradeMax(game)||game.stock[o.want]<o.ask?'disabled':''}>${o.paused||o.ask>tradeMax(game)?'Gepauzeerd':'Accepteren'}</button>`}</td></tr>`).join('')}</tbody></table>`:'<p>Er staan nog geen aanbiedingen open.</p>'}
+    <small>${game.hp?'Bonus per dorpspaar eenmaal per tijdvak bij een waarde van minstens 5 per partij. De handelsteller stijgt maximaal eenmaal per beurt.':'Na een ruil ontvangen beide dorpen 5 rijkdom en 0,15 aanzien.'}</small></section>`;
 }

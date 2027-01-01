@@ -88,10 +88,11 @@ function playerRows() {
 
 function friends() {
   const winner=solo?game:roster.find(r=>r.id===world.end?.winner);
-  const end=ended()?'<section><h3>'+esc(winner?.name||'Dorp')+' wint</h3>'+esc(world.end.reason)+'</section>':'';
+  const shared=world.end?.leaders?.length>1?world.end.leaders.map(id=>esc(roster.find(r=>r.id===id)?.name)).join(' en '):'';
+  const end=shared?'<h3>Gedeelde winst · '+shared+'</h3>':ended()?'<section><h3>'+esc(winner?.name||'Dorp')+' wint</h3>'+esc(world.end.reason)+'</section>':'';
   const lobbyPanel=inLobby()?`<section><div class="spread"><b>${session.host===me?'Jij bent de host':'Wachten op de host'}</b>
     ${session.host===me?btn('start','Start Game'):''}</div>
-    <p>Na de start kan niemand meer aansluiten. Vier beurten per acht uur. Na vijf lege tijdvakken op rij vervalt je plek.</p>
+    <p>Na de start kan niemand meer aansluiten. ${windowSize(game)} beurten per acht uur. Na vijf lege tijdvakken op rij vervalt je plek.</p>
     <label>Wereldcode<input readonly value="${esc(credentials.room)}"></label>
     <small>Deel deze code met je vrienden. Bewaar je privécode voor herstel.</small><br>${button('copy:0','Wereldcode kopiëren')} ${button('codes','Privécode bewaren')}</section>
     <details><summary>Dorp voorbereiden · ${esc(game.name)}</summary>
@@ -108,7 +109,7 @@ function windowLabel() {
   if (inLobby()) return 'Lobby · '+roster.length+'/20';
   const reset=new Date(session.reset);
   const time=reset.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
-  return balance()+'/'+rules.windowTurns+' beurten · reset '+time;
+  return balance()+'/'+windowSize(game)+' beurten · '+remainingTime()+' · '+time;
 }
 
 // Poll even inside open dialogs. A matching revision avoids repainting forms.

@@ -12,12 +12,14 @@ function paint() {
   $('legend').innerHTML=[['village:1','layers','Voorraad'],['atlas','build','Gebouwen'],['bonus','crown','Aan het hof'],['relics','star','Verzamelingen']]
     .map(([k,symbol,label])=>btn(k,icon(symbol,17)+label,'')).join('');
   drawPage();
+  renderPanels();
   clock();
 }
 
 function clock() {
   $('clock').textContent=windowLabel();
   if (solo || ended() || inLobby()) return;
+  document.querySelectorAll('.raidTime').forEach(el=>el.textContent=remainingTime());
   if (Date.now()+offsetMs>=session.reset && !failures) nextPoll=0;
 }
 
@@ -30,8 +32,8 @@ function show(k,i=0,keep=false) {
     research:()=>researchDetail(i),detail:()=>detail(i),bonus:rewards,
     online:lobbyView,codes:codeView,settings:settingsView,account:profileView,
     friends,restore:restoreView,relics:collectibles,
-    atlas:()=>buildings.flatMap((b,id)=>b.levels.map((_,n)=>buildCard(id,n+1))).join(''),
-    help:()=>'<h3>1050 – 1300 · Wessex</h3><p>Bereik als eerste 100 aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na 200 beurten wint de hoogste score.</p><p>De host start het spel vanuit de lobby. Online heb je vier beurten per tijdvak van acht uur. Ongebruikte beurten vervallen. Na vijf tijdvakken achter elkaar zonder afgeronde beurt word je verwijderd. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag '+rules.actions+' acties doen, zoals bouwen, onderzoeken, handelen of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. Overlaten telt ook als afgeronde beurt en laat de rentmeester een keuze maken.</p><p>Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort. Bekijk je voorraad bovenaan. Sleep en zoom op de kaart.</p>'+button('online','Online spelen')
+    atlas:()=>visibleBuildings().flatMap((b,id)=>b.levels.slice(0,!game.hp&&id===10?3:b.levels.length).map((_,n)=>buildCard(id,n+1))).join(''),
+    help:()=>'<h3>1050 – 1300 · Wessex</h3><p>Bereik als eerste 100 aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na 200 beurten wint de hoogste score.</p><p>De host start het spel vanuit de lobby. Online heb je '+windowSize(game)+' beurten per acht uur. '+(game.hp?'De rentmeester rondt ongebruikte beurten af. Handel is apart begrensd. Hof en inhuur blijven handmatig. Rovers komen vanaf beurt 6. Open het schild voor de regels.':'Ongebruikte beurten vervallen.')+' Na vijf tijdvakken achter elkaar zonder afgeronde beurt word je verwijderd. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag '+rules.actions+' acties doen, zoals bouwen, onderzoeken of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. Overlaten telt ook als afgeronde beurt en laat de rentmeester een keuze maken.</p><p>Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort. Bekijk je voorraad bovenaan. Sleep en zoom op de kaart.</p>'+button('online','Online spelen')
   };
   const badge=({research:'book',atlas:'build',detail:'build',friends:'people',bonus:'crown',relics:'star',settings:'settings',help:'help',online:'people'})[k];
   $('heading').innerHTML='<h2>'+(badge?icon(badge,19)+' ':'')+(k==='friends'&&inLobby()?'Lobby':titles[k])+'</h2>'+ib('close','close','Sluiten','round');
@@ -51,6 +53,7 @@ function pause() {
 }
 
 async function action(op,id,target) {
+  if(await panelAction(op,id,target))return;
   if (op==='village' && id===1) return inspectStock();
   if (tabs.includes(op)) return navigate(op,id);
   if (op==='peek') return show('detail',id);

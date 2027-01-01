@@ -4,7 +4,7 @@ function lobbyView() {
   return `<p>Kies een naam en een dorpszegel. Je kunt zonder e-mailadres spelen.</p>
     <section><label>Dorpsnaam<input id="tribe" maxlength="24" placeholder="Bijvoorbeeld Dunmere"></label>
     <label>Dorpszegel<select id="seal">${options(seals)}</select></label>
-    <details><summary>Wereldregels · ${profile.xp} kroniek-XP</summary><p>Kies tot drie regels voor een nieuwe wereld. Met elke voltooide gastwereld als host of unieke vondst ontgrendel je een regel.</p>
+    <details><summary>Wereldregels · ${profile.xp} kroniek-XP</summary><p>Kies tot drie regels voor een nieuwe wereld. Met elke voltooide gastwereld als host ontgrendel je een regel.</p>
     ${modifiers.map((m,i)=>`<label><input type="checkbox" name="mod" value="${i+1}" ${i>=profile.xp?'disabled':''}> ${m}</label>`).join('')}
     ${button('account','Optioneel aanmelden')}</details>
     ${btn('create','Nieuwe wereld maken')}</section>
@@ -29,14 +29,14 @@ function profileView() {
   if (profile.active) return `<p>${profile.xp} kroniek-XP · ${profile.items.length} voorwerpen</p>
   ${!solo&&!session.linked?btn('link','Dit dorp blijvend koppelen'):''}
   ${button('signout','Afmelden')} ${button(solo?'online':'relics','Terug')}`;
-  return `<p>Optioneel voor voorwerpen en kroniek-XP. Voor het herstel van je dorp gebruik je altijd de twee codes.</p>
+  return `<p>Optioneel voor kroniek-XP. Nieuwe verzamelingen horen bij hun wereld. Voor het herstel van je dorp gebruik je altijd de twee codes.</p>
   <label>E-mailadres<input type="email" id="email"></label>
   <label>Wachtwoord<input type="password" id="password"></label>
   ${btn('login','Aanmelden')} ${button('register','Registreren')}`;
 }
 
 function settingsView() {
-  if (!solo) return button('codes','Mijn codes')+button('account','Collectie koppelen')+button('online','Andere wereld')+button('local','Lokale simulatie');
+  if (!solo) return button('codes','Mijn codes')+button('account','Kroniek koppelen')+button('online','Andere wereld')+button('local','Lokale simulatie');
   return `<p>Simuleer de ontwikkeling van je dorp met een actieve bouwstrategie. De simulatie wordt lokaal bewaard.</p>
   ${button('ten','10 beurten',ended())} ${button('finish','Tot de eindstand',ended())} ${button('overview','Voorbeeld met 20 dorpen')}
   <section><label>Nieuw begin<select id="seal">${options(seals,game.seal)}</select></label>${button('reset','Simulatie opnieuw starten')}</section>

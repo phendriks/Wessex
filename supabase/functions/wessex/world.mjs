@@ -1,6 +1,8 @@
-import { rules, goods, seals, age } from './catalog.mjs';
+import { occupied, hire, settle, raidPeriod, arrivals } from './raids.mjs';
+import { repair, maintenance } from './maintenance.mjs';
+import { rules, goods, seals, age, windowSize, tradeMax, tradeLeft, frontier } from './catalog.mjs';
 import { migrateFinds, markMoments, unveil, rollFind } from './moments.mjs';
-import { exchangeYield, harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
+import { population, exchangeYield, harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
 
 export function check(ok,message='Ongeldige keuze.') {
   if (!ok) throw new Error(message);
@@ -9,7 +11,7 @@ export function check(ok,message='Ongeldige keuze.') {
 export const integer=(n,max)=>Number.isInteger(n) && n>=0 && n<max;
 export const elapsed=(w,now)=>Math.max(0,Math.floor((now-w.start)/rules.interval));
 export const available=(w,s,now)=>w.end?0:s.pace?
-  (s.pace.start===null || s.pace.removed ? 0 : Math.min(rules.turns-s.turn,rules.windowTurns-s.pace.played)):Math.min(rules.bank,Math.min(rules.turns,elapsed(w,now)+1)-s.turn);
+  (s.pace.start===null || s.pace.removed ? 0 : Math.min(rules.turns-s.turn,windowSize(s)-s.pace.played)):Math.min(rules.bank,Math.min(rules.turns,elapsed(w,now)+1)-s.turn);
 export const dayAt=(w,now)=>Math.floor(elapsed(w,now)/8);
 
 export function createWorld(start,seed,mods=[],unlocked=0) {
@@ -36,15 +38,24 @@ export function steward(w,s) {
     const q=quote(w,s,kind,id);
     if (!q?.ready || Object.values(q.cost).reduce((a,b)=>a+b,0)>125) continue;
     if (s.level[2] && s.level[4] && s.turn>35) break;
+    if (s.hp && (Object.keys(q.cost).some(k=>+k>2) || (q.cost[2] && s.stock[2]-q.cost[2]<2*Math.ceil(population(s)/5)))) continue;
     invest(w,s,kind,id);
     return;
   }
 }
 
 export function finish(w) {
-  if (w.end) return;
+  if (w.end||w.batching) return;
   const active=w.players.map((p,id)=>({s:p.s,id})).filter(p=>!p.s.pace?.removed);
   if (!active.length) return;
+  if (active[0].s.hp) {
+    const top=Math.max(...active.map(p=>p.s.stock[15]));
+    if(top>=rules.goal||active.every(p=>p.s.turn>=rules.turns)){
+      const leaders=active.filter(p=>Math.abs(p.s.stock[15]-top)<1e-8).map(p=>p.id);
+      w.end={winner:leaders[0],leaders,reason:top>=rules.goal?'100 aanzien':'1300 · hoogste aanzien'};
+    }
+    return;
+  }
   const winner=active.find(p=>p.s.stock[15]>=rules.goal)?.id??-1;
   if (winner!==-1) w.end={winner,reason:'100 aanzien'};
   else if (active.every(p=>p.s.turn>=rules.turns)) {
@@ -68,17 +79,28 @@ export function migrateTurns(w) {
 }
 
 // Credit production once. A reload or another command cannot harvest again.
-export function beginTurn(w,s,now,automatic=false) {
-  if (s.open || available(w,s,now)<=0) return false;
+export function beginTurn(w,s,now,automatic=false,rng=Math.random) {
+  if (s.open || occupied(s) || available(w,s,now)<=0) return false;
+  if(s.hp){
+    if(!s.pace&&s.turn>0&&s.turn%frontier.turns===0&&s.arrived!==s.turn){
+      s.arrived=s.turn;arrivals(w,s,rng);
+      if(occupied(s))return true;
+    }
+    if(s.deferred&&s.deferred.due<=s.turn+1){
+      s.raids.unshift(s.deferred);delete s.deferred;
+      settle(w,s,{id:s.raids[0].id,pay:false},rng);
+    }
+  }
   s.open=true;
   s.used=0;
-  harvest(w,s,automatic);
+  if(s.hp)maintenance(s);
+  harvest(w,s,automatic&&(!s.hp||hasMod(w,6)));
   markMoments(s);
   finish(w);
   return true;
 }
 
-function completeTurn(w,s,automatic) {
+export function completeTurn(w,s,automatic) {
   if (automatic) {
     if (actionsLeft(s)>0) steward(w,s);
     markMoments(s);
@@ -107,21 +129,32 @@ export function catchUp(w,now) {
   return changed;
 }
 
+function countTrade(s){
+  if(!s.hp||s.lastTrade!==turnNumber(s)){
+    s.trades++;
+    s.lastTrade=turnNumber(s);
+  }
+}
 function market(w,me,s,a) {
+  check(tradeLeft(s)>0,'Geen transacties meer deze beurt.');
+  if(a.op!=='accept')check(a.amount<=tradeMax(s),'Deze partij is te groot.');
   check(s.level[10],'Bouw eerst een handelspost.');
   if (a.op==='accept') {
     const ix=w.offers.findIndex(x=>x.from===a.from && x.id===a.id);
     check(ix!==-1 && a.from!==me,'Dit aanbod is verlopen.');
     const trade=w.offers[ix], other=w.players[trade.from].s;
     check(other.level[10] && other.stock[trade.give]>=trade.amount && s.stock[trade.want]>=trade.ask,'Onvoldoende voorraad bij een van beide dorpen.');
+    check(!occupied(other)&&trade.amount<=tradeMax(other)&&trade.ask<=tradeMax(s),'Dit aanbod is tijdelijk gepauzeerd.');
     other.stock[trade.give]-=trade.amount;
     s.stock[trade.give]+=trade.amount;
     s.stock[trade.want]-=trade.ask;
     other.stock[trade.want]+=trade.ask;
+    const period=raidPeriod(s);
+    const bonus=!s.hp||(s.bonusPairs[trade.from]!==period&&trade.amount*price(w,other,trade.give)>=5&&trade.ask*price(w,s,trade.want)>=5);
+    if(bonus&&s.hp){s.bonusPairs[trade.from]=period;other.bonusPairs[me]=period}
     for (const town of [s,other]) {
-      town.stock[13]+=5*tax(w);
-      town.trades++;
-      prestige(w,town,0.15);
+      countTrade(town);
+      if(bonus){town.stock[13]+=5*tax(w);prestige(w,town,0.15)}
       record(town,'Vriendenruil voltooid · '+trade.amount+' '+goods[trade.give]+' voor '+trade.ask+' '+goods[trade.want]);
     }
     w.offers.splice(ix,1);
@@ -139,12 +172,12 @@ function market(w,me,s,a) {
   } else if (a.op==='sell') {
     s.stock[a.give]-=a.amount;
     s.stock[13]+=price(w,s,a.give)*a.amount;
-    s.trades++;
+    countTrade(s);
     record(s,'Verkocht · '+a.amount+' '+goods[a.give]);
   } else {
     check(integer(a.want,13) && a.want!==a.give && integer(a.ask-1,100000));
     w.offers=w.offers.filter(o=>o.from!==me);
-    w.offers.push({from:me,id:1000+s.turn*rules.actions+s.used,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
+    w.offers.push({from:me,id:s.hp?3000+s.turn*4+s.traded:1000+s.turn*rules.actions+s.used,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
     record(s,'Ruil aangeboden op de vriendenmarkt.');
   }
 }
@@ -154,6 +187,23 @@ export function play(w,me,a,now,rng=Math.random) {
   const player=w.players[me],s=player.s;
   const day=dayAt(w,now);
   check(!w.end && s.turn<rules.turns,'Het tijdperk is afgelopen.');
+  if (s.hp) {
+    if (a.op==='answer') {
+      check(typeof a.pay==='boolean');
+      settle(w,s,a,rng);
+      beginTurn(w,s,now,false,rng);
+      finish(w);
+      return;
+    }
+    check(!occupied(s),'Handel eerst de openstaande invallen af.');
+    if(a.op==='upkeep'){
+      check(s.level[19]&&typeof a.enabled==='boolean');
+      s.upkeep=a.enabled;
+      record(s,s.upkeep?'Automatisch herstel aan.':'Automatisch herstel uit.');
+      return;
+    }
+    if(a.op==='hire'){hire(w,me,a,rng);return}
+  }
   if (a.op==='unveil') {
     unveil(w,s,rng);
     finish(w);
@@ -188,13 +238,20 @@ export function play(w,me,a,now,rng=Math.random) {
   // Older clients call the end-turn operation "collect".
   if (['next','collect','pass'].includes(a.op)) {
     if (a.op!=='pass') rollFind(w,s,rng);
-    if (s.pace) { s.pace.played++; s.pace.strikes=0 }
+    if (s.pace) { s.pace.played++; s.pace.strikes=0; if(s.hp)s.pace.manual=true }
     completeTurn(w,s,a.op==='pass');
-    beginTurn(w,s,now);
+    beginTurn(w,s,now,false,rng);
     return;
+  }
+  if(s.hp&&['exchange','sell','offer','accept'].includes(a.op)){
+    market(w,me,s,a);s.traded++;finish(w);return;
   }
   check(actionsLeft(s)>0,'Je acties zijn op. Kies Volgende beurt.');
   switch (a.op) {
+    case 'repair': case 'restoreItem':
+      check(s.hp&&Number.isInteger(a.id));
+      repair(s,a.id,a.op==='restoreItem');
+      break;
     case 'learn': case 'build':
       check(integer(a.id,s.level.length) && invest(w,s,a.op,a.id),'Controleer kennis, tijdperk en kosten.');
       break;
