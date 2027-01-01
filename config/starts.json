@@ -1,0 +1,76 @@
+{
+  "base": {
+    "people": [4, 0, 0, 0],
+    "buildings": {
+      "0": 1,
+      "1": 1
+    },
+    "stock": {
+      "graan": 16
+    },
+    "studies": []
+  },
+  "profiles": [
+    {
+      "id": 0,
+      "name": "Vruchtbare Rivierdelta · akkers en kleiput, +25% klei en baksteen",
+      "legacyName": "Vruchtbare Rivierdelta · akkers en kleiput, +25% klei en baksteen",
+      "buildings": {
+        "2": 1,
+        "7": 1
+      },
+      "stock": {},
+      "studies": [],
+      "legacyStudies": [1, 5]
+    },
+    {
+      "id": 1,
+      "name": "Rijke Heuvelrug · groeve II, 40 erts en 30 koper, goedkopere en productievere mijn",
+      "legacyName": "Rijke Heuvelrug · groeve II, 40 erts en 30 koper, goedkopere en productievere mijn",
+      "buildings": {
+        "1": 2
+      },
+      "stock": {
+        "ijzererts": 40,
+        "koper": 30
+      },
+      "studies": [],
+      "legacyStudies": []
+    },
+    {
+      "id": 2,
+      "name": "Oude Kloosterwoud · hout II, kluizenaar en korting op kerkelijke bouw",
+      "legacyName": "Oude Kloosterwoud · hout II, kluizenaar en korting op kerkelijke bouw",
+      "buildings": {
+        "0": 2
+      },
+      "stock": {},
+      "studies": [],
+      "legacyStudies": []
+    },
+    {
+      "id": 3,
+      "name": "Handelskruispunt · 60 gerst en 40 linnen, +20% handelsinkomsten",
+      "legacyName": "Handelskruispunt · handel, 60 gerst en 40 linnen, +20% handelsinkomsten",
+      "buildings": {},
+      "stock": {
+        "gerst": 60,
+        "linnen": 40
+      },
+      "studies": [],
+      "legacyStudies": [8]
+    },
+    {
+      "id": 4,
+      "name": "Koninklijke Jachtgronden · hoeve II, +35% wild, −20% verbruik",
+      "legacyName": "Koninklijke Jachtgronden · jacht en hoeve II, +35% wild, −20% verbruik",
+      "buildings": {
+        "3": 2,
+        "4": 2
+      },
+      "stock": {},
+      "studies": [],
+      "legacyStudies": [1, 2]
+    }
+  ]
+}

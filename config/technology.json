@@ -1,0 +1,247 @@
+[
+  {
+    "id": 0,
+    "name": "Start",
+    "requires": [],
+    "era": 0,
+    "position": null,
+    "duration": 0,
+    "cost": {}
+  },
+  {
+    "id": 1,
+    "name": "Landbouw",
+    "requires": [],
+    "era": 0,
+    "position": [0, 0],
+    "duration": 5,
+    "cost": {
+      "hout": 30,
+      "steen": 20
+    }
+  },
+  {
+    "id": 2,
+    "name": "Jachtkunst",
+    "requires": [],
+    "era": 0,
+    "position": [0, 3],
+    "duration": 6,
+    "cost": {
+      "hout": 40,
+      "steen": 15
+    }
+  },
+  {
+    "id": 3,
+    "name": "Dorpsuitbreiding",
+    "requires": [1],
+    "era": 0,
+    "position": [1, 0],
+    "duration": 9,
+    "cost": {
+      "hout": 50,
+      "steen": 40,
+      "graan": 20
+    }
+  },
+  {
+    "id": 4,
+    "name": "Mijnbouw",
+    "requires": [2],
+    "era": 0,
+    "position": [1, 3],
+    "duration": 10,
+    "cost": {
+      "hout": 80,
+      "steen": 60,
+      "vlees": 25
+    }
+  },
+  {
+    "id": 5,
+    "name": "Kleiwinning",
+    "requires": [1],
+    "era": 1,
+    "position": [1, 2],
+    "duration": 8,
+    "cost": {
+      "hout": 70,
+      "steen": 50,
+      "graan": 40
+    }
+  },
+  {
+    "id": 6,
+    "name": "Steenbakken",
+    "requires": [5],
+    "era": 1,
+    "position": [2, 2],
+    "duration": 10,
+    "cost": {
+      "hout": 100,
+      "steen": 80,
+      "klei": 50
+    }
+  },
+  {
+    "id": 7,
+    "name": "Textiel & weven",
+    "requires": [1],
+    "era": 1,
+    "position": [1, 1],
+    "duration": 10,
+    "cost": {
+      "hout": 90,
+      "steen": 40,
+      "gerst": 50
+    }
+  },
+  {
+    "id": 8,
+    "name": "Handel & muntslag",
+    "requires": [3],
+    "era": 1,
+    "position": [2, 0],
+    "duration": 11,
+    "cost": {
+      "hout": 120,
+      "steen": 100,
+      "gerst": 60
+    }
+  },
+  {
+    "id": 9,
+    "name": "Geloofsleer",
+    "requires": [6],
+    "era": 1,
+    "position": [3, 1],
+    "duration": 11,
+    "cost": {
+      "hout": 140,
+      "steen": 120,
+      "baksteen": 30
+    }
+  },
+  {
+    "id": 10,
+    "name": "Bronsgieten",
+    "requires": [4, 6],
+    "era": 2,
+    "position": [3, 2],
+    "duration": 11,
+    "cost": {
+      "steen": 150,
+      "koper": 40,
+      "tin": 25,
+      "baksteen": 80
+    }
+  },
+  {
+    "id": 11,
+    "name": "IJzersmeden",
+    "requires": [4],
+    "era": 2,
+    "position": [2, 3],
+    "duration": 11,
+    "cost": {
+      "steen": 200,
+      "ijzererts": 60,
+      "baksteen": 120
+    }
+  },
+  {
+    "id": 12,
+    "name": "Kloosterorde",
+    "requires": [7, 9],
+    "era": 2,
+    "position": [4, 0],
+    "duration": 11,
+    "cost": {
+      "hout": 180,
+      "baksteen": 100,
+      "linnen": 40
+    }
+  },
+  {
+    "id": 13,
+    "name": "Kerkbouw",
+    "requires": [9, 10],
+    "era": 2,
+    "position": [4, 2],
+    "duration": 12,
+    "cost": {
+      "baksteen": 300,
+      "brons": 40,
+      "smeedijzer": 80,
+      "rijkdom": 50
+    }
+  },
+  {
+    "id": 14,
+    "name": "Leenstelsel",
+    "requires": [11],
+    "era": 3,
+    "position": [4, 3],
+    "duration": 13,
+    "cost": {
+      "baksteen": 400,
+      "brons": 80,
+      "smeedijzer": 150,
+      "rijkdom": 150
+    }
+  },
+  {
+    "id": 15,
+    "name": "Meesterbouwkunst",
+    "requires": [13, 14],
+    "era": 3,
+    "position": [5, 2],
+    "duration": 18,
+    "cost": {
+      "baksteen": 800,
+      "brons": 200,
+      "smeedijzer": 300,
+      "rijkdom": 500
+    }
+  },
+  {
+    "id": 16,
+    "name": "Gerechtelijkheid",
+    "requires": [3],
+    "era": 0,
+    "position": [3, 0],
+    "duration": 9,
+    "cost": {
+      "hout": 55,
+      "steen": 35
+    }
+  },
+  {
+    "id": 17,
+    "name": "Domeinbeheer",
+    "requires": [5],
+    "era": 0,
+    "position": [2, 1],
+    "duration": 10,
+    "cost": {
+      "hout": 50,
+      "steen": 45
+    }
+  },
+  {
+    "id": 18,
+    "name": "Koorzang en liturgie",
+    "requires": [12, 15, 16, 17],
+    "era": 3,
+    "position": [6, 1],
+    "duration": 20,
+    "cost": {
+      "hout": 20,
+      "steen": 10
+    },
+    "reward": {
+      "religie": 1
+    }
+  }
+]

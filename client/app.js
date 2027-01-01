@@ -1,15 +1,15 @@
 function paint() {
   game.pop=population(game);
   navigation();
-  $('session').innerHTML=btn(solo?'online':'friends',icon('people',18)+(solo?' Online spelen':(inLobby()?' Lobby · ':' ')+roster.length+'/20'),'navbtn')+
-    ib('help','help','Speluitleg','round')+ib('settings','settings','Instellingen','round');
+  $('session').innerHTML=btn(solo?'online':'friends',icon('people',18)+(solo?' '+copy.ui.onlineSpelen:(inLobby()?' Lobby · ':' ')+roster.length+'/'+rules.maxPlayers),'navbtn')+
+    ib('help','help',copy.ui.speluitleg,'round')+ib('settings','settings',copy.ui.instellingen,'round');
   statusBar();
-  $('zoom').innerHTML=ib('out','minus','Uitzoomen')+ib('in','plus','Inzoomen')+ib('center','center','Mijn dorp')+ib('overview','layers',solo?'Voorbeeld met 20 dorpen':'Wereldkaart');
-  $('controls').innerHTML=ib('settings','settings','Instellingen')+
-    (solo?btn('auto',auto?'Pauzeren':icon('next',16)+' Simuleren','go',ended()):
-    btn('sync','Verversen','')+btn('pass','Overlaten','go',!game.open||ended()));
+  $('zoom').innerHTML=ib('out','minus',copy.ui.uitzoomen)+ib('in','plus',copy.ui.inzoomen)+ib('center','center',copy.ui.mijnDorp)+ib('overview','layers',solo?copy.ui.voorbeeldMet20Dorpen:copy.ui.wereldkaart);
+  $('controls').innerHTML=ib('settings','settings',copy.ui.instellingen)+
+    (solo?btn('auto',auto?copy.ui.pauzeren:icon('next',16)+' '+copy.council.simuleren,'go',ended()):
+    btn('sync',copy.ui.verversen,'')+btn('pass',copy.ui.overlaten,'go',!game.open||ended()));
   turnBar();
-  $('legend').innerHTML=[['stock','layers','Voorraad'],['buildings','build','Gebouwen'],['bonus','crown','Aan het hof'],['relics','star','Verzamelingen']]
+  $('legend').innerHTML=[['stock','layers',copy.ui.voorraad],['buildings','build',copy.ui.gebouwen],['bonus','crown',copy.ui.aanHetHof],['relics','star',copy.ui.verzamelingen]]
     .map(([k,symbol,label])=>btn(k,icon(symbol,17)+label,'')).join('');
   drawPage();
   renderPanels();
@@ -23,6 +23,18 @@ function clock() {
   if (Date.now()+offsetMs>=session.reset && !failures) nextPoll=0;
 }
 
+function helpView(){
+  const h=copy.help;
+  const paragraph=(template,values)=>'<p class="prose">'+esc(words(template,values))+'</p>';
+  return '<h3>'+timing(game).firstYear+' – '+timing(game).lastYear+' · Wessex</h3>'+
+    paragraph(h.goal,timing(game))+paragraph(h.clock,{turns:windowSize(game),hours:timing(game).windowHours})+
+    paragraph(game.hp?h.steward:h.classic,{first:raidsConfig.firstTurn})+
+    paragraph(h.actions,{strikes:timing(game).strikeLimit,actions:timing(game).actions})+
+    (game.academy?paragraph(h.research):'')+paragraph(h.court)+
+    '<p>'+jump('stock',copy.ui.voorraad)+' · '+jump('book',copy.ui.kennis)+' · '+jump('buildings',copy.ui.gebouwen)+' · '+jump('bonus',copy.ui.aanHetHof)+'</p>'+
+    paragraph(h.map)+button('online',copy.ui.onlineSpelen);
+}
+
 function show(k,i=0,keep=false) {
   pause();
   const scroll=keep?$('content').scrollTop:0;
@@ -32,10 +44,10 @@ function show(k,i=0,keep=false) {
     research:()=>researchDetail(i),detail:()=>detail(i),
     online:lobbyView,codes:codeView,settings:settingsView,account:profileView,
     friends,restore:restoreView,
-    help:()=>'<h3>1050 – 1300 · Wessex</h3><p>Bereik als eerste 100 aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na 200 beurten wint de hoogste score.</p><p>De host start het spel vanuit de lobby. Online heb je '+windowSize(game)+' beurten per acht uur. '+(game.hp?'De rentmeester rondt ongebruikte beurten af. Handel is apart begrensd. Hof en inhuur blijven handmatig. Rovers komen vanaf beurt 6. Open het schild voor de regels.':'Ongebruikte beurten vervallen.')+' Na vijf tijdvakken achter elkaar zonder afgeronde beurt word je verwijderd. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag '+rules.actions+' acties doen, zoals bouwen, onderzoeken of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. Overlaten telt ook als afgeronde beurt en laat de rentmeester een keuze maken.</p><p>'+(game.academy?'Per dorp kun je één onderwerp tegelijk onderzoeken. Je betaalt bij de start. Elke afgeronde beurt telt mee, ook bij afwezigheid.</p><p>':'')+'Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort. Bekijk je '+jump('stock','voorraad')+' of ga naar '+jump('book','Kennis')+', '+jump('buildings','Gebouwen')+' of '+jump('bonus','Aan het hof')+'. Sleep en zoom op de kaart.</p>'+button('online','Online spelen')
+    help:helpView
   };
   const badge=({research:'book',detail:'build',friends:'people',settings:'settings',help:'help',online:'people'})[k];
-  $('heading').innerHTML='<h2>'+(badge?icon(badge,19)+' ':'')+(k==='friends'&&inLobby()?'Lobby':titles[k])+'</h2>'+ib('close','close','Sluiten','round');
+  $('heading').innerHTML='<h2>'+(badge?icon(badge,19)+' ':'')+(k==='friends'&&inLobby()?copy.ui.lobby:titles[k])+'</h2>'+ib('close','close',copy.ui.sluiten,'round');
   $('content').innerHTML='<p id="alert" role="status"></p>'+render[k]();
   if (!$('panel').open) $('panel').showModal();
   $('content').scrollTop=scroll;
@@ -73,7 +85,7 @@ async function action(op,id,target) {
   if (op==='next' && auto) return pause();
   if (op==='auto') {
     if (auto) return pause();
-    auto=setInterval(()=>simulate(1),450);
+    auto=setInterval(()=>simulate(1),pace.simulationMs);
     return paint();
   }
   pause();
@@ -88,18 +100,18 @@ async function action(op,id,target) {
   if (op==='prepare') return command({op,name:$('prepName').value.trim(),seal:Number($('prepSeal').value)});
   if (op==='local') { closeView();return local() }
   if (op==='reset') {
-    if (!confirm('Je lokale dorp opnieuw beginnen?')) return;
+    if (!confirm(copy.ui.jeLokaleDorpOpnieuwBeginnen)) return;
     const seal=Number($('seal').value);
     closeView();
     return local(true,seal);
   }
   if (op==='ten'||op==='finish') {
     closeView();
-    return simulate(op==='ten'?10:200);
+    return simulate(op==='ten'?10:timing(game).turns);
   }
   if (op==='copy') {
     await navigator.clipboard.writeText(id?credentials.key:credentials.room);
-    return report(id?'Privécode gekopieerd. Bewaar deze veilig.':'Wereldcode gekopieerd.');
+    return report(id?copy.ui.privecodeGekopieerdBewaarDezeVeilig:copy.ui.wereldcodeGekopieerd);
   }
   if (op==='reveal') {
     const field=$('privateCode');

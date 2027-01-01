@@ -28,7 +28,7 @@ Domeinbeheer opent het rentmeestershuis. Herstel kost per kwart een kwart van de
 
 ## Spelregels onderhouden
 
-Pas de balans aan in `catalog.mjs` onder `frontier` en `curriculum`. De server gebruikt `calendar.mjs` voor het tijdvak, `raids.mjs` voor aanvallen en `maintenance.mjs` voor schade en herstel. De kloktaak en spelverzoeken gebruiken dezelfde tijdcontrole. Een revisiecontrole beschermt elke wereld tegen gelijktijdige wijzigingen. Houd de volgorde van bestaande gebouw- en kennisnummers intact.
+Begin bij [Wessex aanpassen](AANPASSEN.md). Wijzig spelregels in `config/` en spelersgerichte teksten in `texts/`. De server gebruikt `calendar.mjs` voor het tijdvak, `raids.mjs` voor aanvallen en `maintenance.mjs` voor schade en herstel. De kloktaak en spelverzoeken gebruiken dezelfde tijdcontrole. Een revisiecontrole beschermt elke wereld tegen gelijktijdige wijzigingen. Behoud de vaste nummers van gebouwen en onderzoeken.
 
 ## Ontwikkelen
 
@@ -36,6 +36,7 @@ De interface staat in `client/`. De gedeelde spelregels en de server staan in `s
 
 ```sh
 node build.cjs
+node config.test.cjs
 node test.cjs
 node simulate.cjs
 ```

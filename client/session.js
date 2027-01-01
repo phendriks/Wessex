@@ -2,7 +2,7 @@ let solo=true, me=0, game, world, roster=[], session, credentials, auto, busy=fa
 const startingScale=.78;
 let scale=startingScale, dx=0, dy=0, pan=null, skipClick=false, preview=false;
 let profile={xp:0,items:[]}, auth, view='', sub=0, timer;
-const stages=['Hoeve','Gehucht','Dorp','Marktstad','Burcht','Kathedraalstad'];
+const stages=copy.world.stages;
 const phase=s=>s.level[17]?5:s.level[16]?4:s.level[10]?3:s.level[6]?2:s.level[2]?1:0;
 const nowLocal=()=>world.start+game.turn*rules.interval;
 const day=()=>solo?dayAt(world,nowLocal()):session.day;
@@ -49,9 +49,9 @@ async function remote(input) {
   const headers={'Content-Type':'application/json',apikey:ONLINE.key};
   const token=auth && (await auth.auth.getSession()).data.session?.access_token;
   if (token) headers.Authorization='Bearer '+token;
-  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{signal:AbortSignal.timeout(15000),method:'POST',headers,body:JSON.stringify(input)});
+  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{signal:AbortSignal.timeout(15000),method:'POST',headers,body:JSON.stringify({...input,configId:settings.configId})});
   const data=await response.json();
-  if (data.error || !response.ok) throw Error(data.error||'De server reageert niet.');
+  if (data.error || !response.ok) throw Error(data.error||copy.lobby.deServerReageertNiet);
   return data;
 }
 
@@ -77,12 +77,12 @@ async function enter(op) {
   let saved;
   try { saved=localStorage.getItem('wx:'+room) } catch {}
   const key=op==='resume'?($('recovery').value.trim().toLowerCase()||saved):makeKey();
-  if (!key) throw Error('Vul de privécode van dit dorp in.');
-  if (op==='join' && saved) throw Error('Hier staat al een dorp op dit apparaat. Kies Verder spelen.');
+  if (!key) throw Error(copy.lobby.vulDePrivecodeVanDitDorp);
+  if (op==='join' && saved) throw Error(copy.lobby.hierStaatAlEenDorpOp);
   const mods=[...document.querySelectorAll('[name=mod]:checked')].map(e=>Number(e.value));
   const next={room,key};
   const name=$('tribe').value.trim(),seal=Number($('seal').value);
-  if (op!=='resume' && !name) throw Error('Vul eerst je dorpsnaam in.');
+  if (op!=='resume' && !name) throw Error(copy.lobby.vulEerstJeDorpsnaamIn);
   let data;
   try { data=await remote({...next,version:4,op:op==='resume'?'sync':op,name,seal,mods}) }
   catch (error) {
@@ -99,7 +99,7 @@ async function account(op) {
       const tag=document.createElement('script');
       tag.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
       tag.onload=ok;
-      tag.onerror=()=>fail(Error('Aanmelden niet beschikbaar.'));
+      tag.onerror=()=>fail(Error(copy.lobby.aanmeldenNietBeschikbaar));
       document.head.appendChild(tag);
     });
     auth=window.supabase.createClient(ONLINE.url,ONLINE.key);
@@ -112,7 +112,7 @@ async function account(op) {
   const input={email:$('email').value.trim(),password:$('password').value};
   const {data,error}=await (op==='register'?auth.auth.signUp(input):auth.auth.signInWithPassword(input));
   if (error) throw error;
-  if (!data.session) return report('Bevestig je e-mailadres en meld je opnieuw aan.');
+  if (!data.session) return report(copy.lobby.bevestigJeEMailadresEnMeld);
   profile=await remote({op:'profile'});
   profile.active=true;
   if (!solo && session.linked) apply(await remote({...credentials,op:'sync'}));
@@ -122,13 +122,13 @@ async function account(op) {
 function suggest() {
   if(game.academy){
     // Establish the production chain before spending construction materials on prestige.
-    const order=[1,2,5,4,6,3,7,8,11,10,16,17,9,12,13,14,15,18];
+    const order=[1,2,5,4,6,3,7,8,11,10,16,17,9,12,13,14,15,...studies.slice(19).map(t=>t.id),18];
     if(!game.academy.active){
       const id=order.find(k=>quote(world,game,'learn',k)?.ready);
       if(id)return {op:'learn',id};
     }
     const plan=[[2,1],[4,1],[0,2],[1,2],[7,1],[6,1],[8,1],[7,2],[8,2],
-      [6,2],[9,1],[10,1],[13,1],[0,3],[12,1],[8,3],[7,3],[9,2],[3,2],[5,1],[4,2],[11,1],[14,1],[15,1],[16,1],[17,1]];
+      [6,2],[9,1],[10,1],[13,1],[0,3],[12,1],[8,3],[7,3],[9,2],[3,2],[5,1],[4,2],[11,1],[14,1],[15,1],[16,1],[17,1],...buildings.slice(20).map(b=>[b.id,1])];
     for(const [id,n] of plan){
       if(game.level[id]>=n)continue;
       if([15,16,17].includes(id)&&!game.learned.includes(15))continue;
@@ -158,7 +158,7 @@ function suggest() {
   for (const [id,target] of plan) {
     if (game.level[id]>=target || (id===15 && !game.level[16])) continue;
     const tech=buildings[id].study;
-    if (studies[tech].era>age(turnNumber(game)) && !game.learned.includes(tech)) continue;
+    if (studies[tech].era>age(turnNumber(game),game) && !game.learned.includes(tech)) continue;
     const learn=!game.learned.includes(tech);
     const act={op:learn?'learn':'build',id:learn?tech:id};
     if (learn) {
@@ -185,7 +185,7 @@ function simulateDay() {
     play(world,0,{op:'gift'},nowLocal());
     if (game.favor<cap(world) && game.days.favor!==day()) play(world,0,{op:'favor'},nowLocal());
   }
-  if (age(turnNumber(game))>=2 && game.days.free!==day()) {
+  if (age(turnNumber(game),game)>=2 && game.days.free!==day()) {
     const id=(game.academy?[0,8,7,13,12,6,1,2,10,9,11,15,16,3]:[13,8,12,6,7,16,15,11,10,9,2,0,1,3]).find(i=>
       game.level[i] && quote(world,game,'build',i)?.lock==='');
     if (id!==undefined) play(world,0,{op:'free',id},nowLocal());
@@ -240,8 +240,8 @@ async function command(a) {
     apply(await remote({...credentials,...a,seq:session.seq,turn:old,period:game.pace.period}));
   }
   if(a.op==='guide')return;
-  if (a.op==='start') { closeView(); notify('Het spel is gestart.'); return }
-  if (['prepare','kick'].includes(a.op)) { show('friends',0,true); return report(a.op==='kick'?'Speler verwijderd.':'Dorp opgeslagen.') }
+  if (a.op==='start') { closeView(); notify(copy.lobby.hetSpelIsGestart); return }
+  if (['prepare','kick'].includes(a.op)) { show('friends',0,true); return report(a.op==='kick'?copy.lobby.spelerVerwijderd:copy.lobby.dorpOpgeslagen) }
   if (['repair','restoreItem','hire','answer'].includes(a.op)) closeView();
   if (ended() && a.op!=='sync') return show('friends');
   if (a.op==='unveil' && game.finds.length>previous) {
@@ -251,7 +251,7 @@ async function command(a) {
     return;
   }
   if (a.op==='next'||a.op==='pass') {
-    notify(game.open?'Beurt '+turnNumber(game)+' · Opbrengst automatisch ontvangen.':'Beurt afgerond. De volgende opbrengst komt automatisch.');
+    notify(game.open?(copy.lobby.beurt+' ')+turnNumber(game)+' · Opbrengst automatisch ontvangen.':copy.lobby.beurtAfgerondDeVolgendeOpbrengstKomt);
     return;
   }
   if (view && a.op!=='sync') show(view,sub,true);

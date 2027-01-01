@@ -1,9 +1,9 @@
 import { advanceFrontier } from './calendar.mjs';
-import { tradeMax } from './catalog.mjs';
+import { timing, windowMs, tradeMax } from './catalog.mjs';
 import { occupied } from './raids.mjs';
 import { check, createWorld, migrateTurns, beginTurn, play, available, dayAt } from './world.mjs';
 import { hostId, lobby, advance, seat, manage } from './online.mjs';
-import { rules } from './catalog.mjs';
+import { settings } from './settings.mjs';
 import { population, turnNumber } from './economy.mjs';
 
 export function publicView(w,me,room,now,account) {
@@ -17,7 +17,7 @@ export function publicView(w,me,room,now,account) {
   }
   return {
     host:hostId(w),lobby:lobby(w),revision:w.rev??0,
-    reset:start===null?null:start+(period+1)*rules.windowMs,
+    reset:start===null?null:start+(period+1)*windowMs(s),
     room,me,seq,now,state,linked:!!uid, ...account,
     world:{version:s.academy?4:s.hp?3:2,start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
     balance:available(w,s,now),day:dayAt(w,start===null?0:now),offers:w.offers.map(o=>({...o,paused:occupied(w.players[o.from].s)||o.amount>tradeMax(w.players[o.from].s)})),
@@ -37,6 +37,8 @@ function random() {
 }
 
 export async function handle(a,uid,rpc,now=Date.now()) {
+  if(a.configId!==undefined && a.configId!==settings.configId)
+    throw Error('De spelregels zijn bijgewerkt. Ververs de pagina om verder te spelen.');
   if (a.op==='profile') {
     check(uid,'Bevestig eerst je e-mailadres.');
     const {xp,items}=await rpc('wx_read',{code_in:null,user_in:uid});
@@ -88,7 +90,7 @@ export async function handle(a,uid,rpc,now=Date.now()) {
     }
     const p=w.players[me];
     if (p.s.pace.removed) throw Error(p.s.pace.removed==='idle'?
-      'Je bent na vijf inactieve tijdvakken verwijderd.':'Je bent door de host verwijderd.');
+      'Je bent na '+timing(p.s).strikeLimit+' inactieve tijdvakken verwijderd.':'Je bent door de host verwijderd.');
     if (!lobby(w) && !w.end && beginTurn(w,p.s,now,false,random)) changed=true;
     if (!changed && a.op==='sync' && a.revision===w.rev && a.day===dayAt(w,now)) return {unchanged:true,now};
     if (!entering && a.op!=='sync') {

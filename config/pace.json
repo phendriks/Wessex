@@ -1,0 +1,18 @@
+{
+  "turns": 200,
+  "actions": 3,
+  "simulationMs": 450,
+  "windowHours": 8,
+  "turnsPerWindow": 3,
+  "strikeLimit": 5,
+  "goal": 100,
+  "maxPlayers": 20,
+  "firstYear": 1050,
+  "lastYear": 1300,
+  "eraTurns": [48, 100, 152],
+  "legacy": {
+    "windowTurns": 4,
+    "interval": 10800000,
+    "bank": 8
+  }
+}

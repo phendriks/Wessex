@@ -1,8 +1,8 @@
-import { curriculum, studyCount, sealLabel, frontier, health, rules, buildings, studies, age, goods, seals } from './catalog.mjs';
+import { timing, copy, balanceConfig, starts, raidsConfig, curriculum, studyCount, sealLabel, frontier, health, rules, buildings, studies, age, goods, seals } from './catalog.mjs';
 
 // turn counts completed turns. Old saves have no open turn yet.
 export const turnNumber = s => s.turn + Number(!!s.open);
-export const actionsLeft = s => s.open ? rules.actions - s.used : 0;
+export const actionsLeft = s => s.open ? timing(s).actions - s.used : 0;
 export const population = s => s.people.reduce((a,b)=>a+b,0)+Number(!!s.level[18]);
 export function value(s,i) {
   const v=buildings[i].levels[s.level[i]-1]?.value??0;
@@ -30,45 +30,32 @@ export function record(s,message,before) {
 
 export function village(w,name,seal,turn) {
   const s = {
-    name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:[4,0,0,0], growth:0,
+    name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:starts.base.people.slice(), growth:0,
     level:Array(w.version>=3?buildings.length:18).fill(0), learned:[0], favor:0, days:{}, coupons:0,
     hungry:false, blessing:0, lastVisit:-10, trades:0, log:[], finds:[], moments:{}, displays:[], slots:[0,0,0,0],
     automatic:0
   };
   if (w.version>=3) Object.assign(s,{
     hp:buildings.map(()=>4),ruins:{},hit:{},traded:0,bonusPairs:{},history:[],lost:[],replacements:[],
-    upkeep:false,notices:[],noticeSeq:0,raids:[],raidGuide:"waiting",nextRaid:6,visits:[-3,-3,-3],hired:-1
+    upkeep:false,notices:[],noticeSeq:0,raids:[],raidGuide:"waiting",nextRaid:raidsConfig.firstTurn,visits:raidsConfig.groups.map(g=>-g.cooldownWindows),hired:-1
   });
-  s.level[0]=s.level[1]=1;
-  s.stock[2]=16;
-  if (seal===0) {
-    s.level[2]=s.level[7]=1;
-    s.learned.push(1,5);
-  }
-  if (seal===1) {
-    s.level[1]=2;
-    s.stock[5]=40;
-    s.stock[6]=30;
-  }
-  if (seal===2) s.level[0]=2;
-  if (seal===3) {
-    s.stock[3]=60;
-    s.stock[10]=40;
-    s.learned.push(8);
-  }
-  if (seal===4) {
-    s.level[3]=s.level[4]=2;
-    s.learned.push(1,2);
+  const profile=starts.profiles[seal];
+  for (const part of [starts.base,profile]) {
+    for(const [id,n] of Object.entries(part.buildings)) if(id<s.level.length)s.level[id]=n;
+    for(const [id,n] of Object.entries(part.stock))s.stock[id]+=n;
+    const known=w.version>=4?part.studies:part.legacyStudies||[];
+    for(const id of known)if(!s.learned.includes(id))s.learned.push(id);
   }
   if (hasMod(w,1)) {
     s.stock[0]+=100;
     s.stock[1]+=100;
     s.stock[2]+=50;
-    if (!s.learned.includes(8)) s.learned.push(8);
+    if (w.version<4 && !s.learned.includes(8)) s.learned.push(8);
   }
   if(w.version>=4){
+    const { legacy, maxPlayers, simulationMs, ...current }=timing(w.players[0]?.s);
+    s.timing={...current,eraTurns:current.eraTurns.slice()};
     s.academy={active:null,last:null};
-    s.learned=[0];
   }
   record(s,sealLabel(s,seal),goods.map(()=>0));
   return s;
@@ -82,22 +69,24 @@ export function quote(w,s,kind,id) {
   const entry=learn ? studies[id] : b?.levels[s.level[id]];
   if (!entry || (learn && s.learned.includes(id))) return null;
   let lock='';
-  if (learn && !s.academy && entry.era>age(turnNumber(s))) lock='Tijdperk '+(entry.era+1);
+  if (learn && !s.academy && entry.era>age(turnNumber(s),s)) lock=(copy.ui.tijdperk+' ')+(entry.era+1);
   if (learn) {
     const missing=entry.requires.filter(key=>!s.learned.includes(key));
-    if (missing.length) lock='Eerst '+missing.map(key=>studies[key].name).join(' en ');
+    if (missing.length) lock=(copy.log.eerst+' ')+missing.map(key=>studies[key].name).join(' en ');
   }
   if (!learn && !s.learned.includes(b.study)) lock=studies[b.study].name;
-  if (!learn && id===15 && !s.level[11]) lock='Eerst een kapel';
-  if (!learn && id===17 && !s.level[15]) lock='Eerst een kerk';
+  if (!learn && b.requiresBuilding!=null && !s.level[b.requiresBuilding])
+    lock=(copy.log.eerst+' ')+buildings[b.requiresBuilding].name;
+  if (!learn && entry.requiresStudy!=null && !s.learned.includes(entry.requiresStudy))
+    lock=studies[entry.requiresStudy].name+' vereist';
   if (!learn && ((id===11 && s.level[15]) || (id===15 && s.level[17]))) lock='Vervangen';
   if (s.hp) {
-    const min=learn?frontier.research[id-16]:frontier.construction[id-18]?.[s.level[id]];
-    if ((!learn||!s.academy)&&min>turnNumber(s)) lock='Vanaf beurt '+min;
-    if (!learn&&id===10&&s.level[10]===3&&!s.learned.includes(14)) lock='Leenstelsel vereist';
-    if (!learn&&s.hp[id]<4) lock=s.hp[id]?'Eerst herstellen':'Eerst herbouwen';
+    const min=learn?frontier.research[id-16]:entry.fromTurn;
+    if ((!learn||!s.academy)&&min>turnNumber(s)) lock=(copy.log.vanafBeurt+' ')+min;
+    if (!learn&&s.hp[id]<4) lock=s.hp[id]?copy.log.eerstHerstellen:copy.log.eerstHerbouwen;
   }
-  if(learn&&s.academy?.active)lock=s.academy.active.id===id?'In onderzoek':'Er loopt al onderzoek';
+  if(!learn && s.construction?.[id] && health(s,id)===1)lock=(copy.log.inAanbouwNog+' ')+s.construction[id].left+' beurt(en)';
+  if(learn&&s.academy?.active)lock=s.academy.active.id===id?copy.log.inOnderzoek:copy.log.erLooptAlOnderzoek;
   const cost={};
   for (const [key,base] of Object.entries(entry.cost)) {
     let n=base;
@@ -116,19 +105,29 @@ export function invest(w,s,kind,id,free=false) {
   if (!q || q.lock || (!free && !q.ready)) return false;
   const before=s.stock.slice();
   if (!free) for (const [key,n] of Object.entries(q.cost)) s.stock[key]-=n;
+  if(kind==='build'&&s.academy){
+    const target=s.level[id]+1;
+    const left=buildings[id].levels[target-1].duration;
+    if(left){
+      s.construction??={};
+      s.construction[id]={left,target};
+      record(s,(copy.log.bouwGestart+' ')+q.label,before);
+      return true;
+    }
+  }
   if(kind==='learn'&&s.academy){
     s.academy.active={id,left:curriculum.duration[id],duration:curriculum.duration[id]};
-    record(s,'Onderzoek gestart · '+q.label,before);
+    record(s,(copy.log.onderzoekGestart+' ')+q.label,before);
     return true;
   }
   if (kind==='learn') s.learned.push(id);
   else s.level[id]++;
-  record(s,(free?'Geschonken · ':kind==='learn'?'Onderzocht · ':'Gebouwd · ')+q.label,before);
+  record(s,(free?(copy.log.geschonken+' '):kind==='learn'?(copy.log.onderzocht+' '):(copy.log.gebouwd+' '))+q.label,before);
   return true;
 }
 
 export function price(w,s,i) {
-  let rate=[9,12].includes(i)?1:[10,11].includes(i)?2.5:0.1;
+  let rate=balanceConfig.tradePrices[i];
   if (hasMod(w,7)) {
     const high=(w.seed+Math.floor(s.turn/10)*7)%13;
     if (i===high) rate*=2.5;
@@ -137,14 +136,14 @@ export function price(w,s,i) {
   return rate*(1+value(s,10)/100)*(s.seal===3?1.2:1)*tax(w)*(eventAt(w,s.turn+1)===1?1.2:1);
 }
 
-// Exchange through the trading post. Deduct 20% and round down to whole goods.
+// Exchange through the trading post. Round down after deducting the configured fee.
 export function exchangeYield(w,s,give,want,amount) {
   if (give===want || !Number.isInteger(amount) || amount<1 || amount>100000) return 0;
-  return Math.floor(amount*price(w,s,give)*0.8/price(w,s,want)+1e-8);
+  return Math.floor(amount*price(w,s,give)*(1-balanceConfig.tradeFeePercent/100)/price(w,s,want)+1e-8);
 }
 
 export function demand(w,s) {
-  return Math.ceil(population(s)/5*(hasMod(w,4)?2:1)*(s.seal===4?0.8:1));
+  return Math.ceil(population(s)/balanceConfig.peoplePerFood*(hasMod(w,4)?2:1)*(s.seal===4?0.8:1));
 }
 
 function eat(w,s) {
@@ -157,12 +156,12 @@ function eat(w,s) {
   s.hungry=grain+meat<food-1e-8;
   if (s.hungry) return;
   const capacity=[Math.max(4,value(s,3)),value(s,5),value(s,14),value(s,14)];
-  s.growth=Math.min(5,s.growth+(mixed?1.25:1));
-  if (s.growth>=5) {
+  s.growth=Math.min(balanceConfig.growthPoints,s.growth+(mixed?balanceConfig.mixedGrowth:1));
+  if (s.growth>=balanceConfig.growthPoints) {
     const available=capacity.findIndex((limit,i)=>health(s,[3,5,14,14][i])===1&&s.people[i]<limit);
     if (available!==-1) {
       s.people[available]++;
-      s.growth-=5;
+      s.growth-=balanceConfig.growthPoints;
     }
   }
 }
@@ -180,7 +179,7 @@ export function harvest(w,s,auto) {
   const event=eventAt(w,number);
   const a=s.stock;
   const factor=(1+s.favor/1000)*(auto?(hasMod(w,6)?0.55:0.8):1)
-    *(s.hungry?0.85:1)*(hasMod(w,2)?1.25:1)*(s.blessing?1.1:1);
+    *(s.hungry?balanceConfig.hungryProduction:1)*(hasMod(w,2)?1.25:1)*(s.blessing?balanceConfig.blessingProduction:1);
   if (s.blessing) s.blessing--;
   const soil=(event===0?1.25:event===3?1.15:1)*(hasMod(w,4)?0.8:1);
   const wet=event===3?0.8:1;
@@ -195,10 +194,14 @@ export function harvest(w,s,auto) {
   processBatch(a,9,value(s,8)*factor*delta,[[8,1],[0,0.5]]);
   processBatch(a,11,value(s,12)*factor,[[6,1],[7,0.5]]);
   processBatch(a,12,value(s,13)*factor,[[5,1]]);
+  // Additional producers use the same production and damage factors.
+  for(const b of buildings.slice(20)){
+    if (s.level[b.id]) a[b.produces]+=value(s,b.id)*factor;
+  }
   if (s.seal===2) a[14]+=0.5;
   if (s.level[11]||s.level[15]||s.level[17]) {
     const church=s.level[17]?17:s.level[15]?15:11;
-    const mult=church===17?[0,2.5,3.2][s.level[17]]:church===15?[0,1.5,1.8][s.level[15]]:1;
+    const mult=buildings[church].levels[s.level[church]-1].multiplier??1;
     a[14]+=(value(s,church)+(s.people[2]+s.people[3])*0.5*health(s,church))*mult;
   }
   if (s.level[16]) {
@@ -213,11 +216,11 @@ export function harvest(w,s,auto) {
       if (s.people[id]>=goal) return false;
       if (due>number||s.hungry||health(s,[3,5,14,14][id])<1||s.people[id]>=capacity[id]) return true;
       s.people[id]++;
-      record(s,'Een nieuwe inwoner heeft zich gevestigd.');
+      record(s,copy.log.eenNieuweInwonerHeeftZichGevestigd);
       return false;
     });
   }
-  record(s,'Beurtopbrengst'+(s.hungry?' · Voedseltekort':''),before);
+  record(s,copy.log.beurtopbrengst+(s.hungry?' · Voedseltekort':''),before);
   if (hasMod(w,8) && number%20===0) s.coupons++;
 }
 
@@ -228,6 +231,18 @@ export function prestige(w,s,amount) {
 }
 
 
+export function progressConstruction(s){
+  if(!s.construction)return;
+  for(const [id,job] of Object.entries(s.construction)){
+    // A damaged site must first be restored to its former level.
+    if(health(s,id)<1 || --job.left>0)continue;
+    s.level[id]=job.target;
+    delete s.construction[id];
+    record(s,(copy.log.gebouwd+' ')+buildings[id].levels[job.target-1].label);
+  }
+  if(!Object.keys(s.construction).length)delete s.construction;
+}
+
 export function progressResearch(s){
   const task=s.academy?.active;
   if(!task||--task.left>0)return;
@@ -235,6 +250,6 @@ export function progressResearch(s){
   s.academy.last=task.id;
   s.academy.active=null;
   const before=s.stock.slice();
-  if(task.id===curriculum.finale)s.stock[14]+=curriculum.finalFaith;
-  record(s,'Onderzocht · '+studies[task.id].name,before);
+  for(const [key,n] of Object.entries(studies[task.id].reward||{}))s.stock[key]+=n;
+  record(s,(copy.log.onderzocht+' ')+studies[task.id].name,before);
 }

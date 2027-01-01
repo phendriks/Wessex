@@ -741,6 +741,8 @@ main[data-page=village] #controls{right:calc(var(--side-width) + 32px);bottom:9p
  #studySummary .research{margin:0}
  #studySummary .studyProgress{padding:4px 6px;font-size:11px}
 }
+
+.prose {white-space:pre-line;overflow-wrap:anywhere}
 </style>
 </head><body>
 <svg width="0" height="0" style="position:absolute"><defs><filter id="silhouette"><feComponentTransfer><feFuncA type="linear" slope="2" intercept="-1"/></feComponentTransfer></filter></defs></svg>
@@ -767,171 +769,64 @@ main[data-page=village] #controls{right:calc(var(--side-width) + 32px);bottom:9p
 <dialog id="panel" class="paper" aria-labelledby="heading"><div id="heading" class="pine spread"></div><div id="content"></div></dialog>
 
 <script>"use strict";
-// Identifiers are stable save keys. Append entries instead of reordering them.
-const rules = { turns: 200, actions: 3, interval: 10800000, bank: 8, windowMs: 28800000, windowTurns: 4, strikeLimit: 5, goal: 100, maxPlayers: 20, odds: 999999 };
-const goods = ['Hout','Steen','Graan','Gerst','Wild vlees','IJzererts','Koper','Tin','Klei','Baksteen','Wol/linnen','Brons','Smeedijzer','Rijkdom','Religie','Aanzien'];
-const seals = [
-  'Vruchtbare Rivierdelta · akkers en kleiput, +25% klei en baksteen',
-  'Rijke Heuvelrug · groeve II, 40 erts en 30 koper, goedkopere en productievere mijn',
-  'Oude Kloosterwoud · hout II, kluizenaar en korting op kerkelijke bouw',
-  'Handelskruispunt · handel, 60 gerst en 40 linnen, +20% handelsinkomsten',
-  'Koninklijke Jachtgronden · jacht en hoeve II, +35% wild, −20% verbruik'
-];
-const modifiers = [
-  'Koninklijke Subsidie · 100 hout, 100 steen, 50 graan en handelskennis',
-  'Gouden Eeuw · +25% productie',
-  'Vrijgevige Vorst · +0,5% gunst tot 10%',
-  'De Kleine IJstijd · dubbel verbruik en −20% akkers',
-  'Zware Tienden · −25% rijkdom',
-  'IJzeren Tucht · rentmeester werkt op 55%',
-  'Wispelturige Markt · twee prijzen wisselen elke 10 beurten',
-  'Gilde van Bouwmeesters · extra verbetering elke 20 beurten',
-  'Kloosterhervorming · −1% onderzoekskosten per kloosterling',
-  'Wedloop om de Kroon · aanzien ×0,8 tot iemand 50 haalt, daarna ×1,5'
-];
-const events = ['Zachte zomer · +25% akkers','Koninklijke jaarmarkt · +20% verkoop','Grote pelgrimstocht · religie telt ×1,5','Zware regenval · −20% klei en steen, +15% akkers'];
-const ages = ['Overleven','Ambacht, handel en geloof','Metaal en kloosterleven','Adel en eindsprint'];
-const age = turn => Number(turn >= 48) + Number(turn >= 100) + Number(turn >= 152);
-const year = turn => 1050 + turn * 1.25;
-
-// Cost maps use the indices of goods. Research opens one or more building lines.
-// Direct prerequisites by stable study id. A seal can grant a study at founding.
-const prerequisites = [
-  [], [], [], [1], [2], [1], [5], [1], [3], [6], [4,6], [4], [7,9], [9,10], [11], [13,14]
-];
-const studies = [
-  ['Start',{}],
-  ['Landbouw',{0:30,1:20}],
-  ['Jachtkunst',{0:40,1:15}],
-  ['Dorpsuitbreiding',{0:50,1:40,2:20}],
-  ['Mijnbouw',{0:80,1:60,4:25}],
-  ['Kleiwinning',{0:70,1:50,2:40}],
-  ['Steenbakken',{0:100,1:80,8:50}],
-  ['Textiel & weven',{0:90,1:40,3:50}],
-  ['Handel & muntslag',{0:120,1:100,3:60}],
-  ['Geloofsleer',{0:140,1:120,9:30}],
-  ['Bronsgieten',{1:150,9:80,6:40,7:25}],
-  ['IJzersmeden',{1:200,9:120,5:60}],
-  ['Kloosterorde',{0:180,9:100,10:40}],
-  ['Kerkbouw',{9:300,12:80,11:40,13:50}],
-  ['Leenstelsel',{9:400,12:150,11:80,13:150}],
-  ['Meesterbouwkunst',{9:800,12:300,11:200,13:500}]
-].map(([name,cost],i)=>({name,cost,requires:prerequisites[i],era:i<5?0:i<10?1:i<14?2:3}));
-
-function line(name,study,levels) {
-  return { name, study, levels: levels.map(([label,cost,value])=>({label,cost,value})) };
-}
-
-const buildings = [
-  line('Houthakkerskamp',0,[
-    ['Kamp',{},12],['Houtvesterspost',{0:40,1:20},22],
-    ['Houtzagerij',{0:90,1:60,12:20},38],['Grote Houtmolen',{9:200,12:80},60]
-  ]),
-  line('Steengroeve',0,[
-    ['Oppervlaktegroeve',{},10],['Steenhouwerij',{0:45,1:25},19],
-    ['Diepe Groeve',{0:80,1:90,12:25},33],['Meestergroeve',{9:180,12:90},52]
-  ]),
-  line('Akkers',1,[
-    ['Kleine Akkers',{0:25,1:15},[8,6]],['Ploegland',{0:60,1:40},[15,12]],
-    ['Drieslagstelsel',{0:120,1:80,12:30},[26,20]],['Graanschuur-landgoed',{9:220,12:70},[42,34]]
-  ]),
-  line('Boerenhoeve',1,[
-    ['Boerenhut',{0:30,1:20,2:15},5],['Boerderij',{0:65,1:45,2:35},12],
-    ['Grote Hoeve',{0:110,9:80,2:60},22],['Heerenboerderij',{9:180,12:50,2:100},35]
-  ]),
-  line('Jachthut',2,[
-    ['Jachtkamp',{0:40,1:20},7],['Jachthuis',{0:85,1:50,2:20},14],
-    ['Koninklijk Jachtslot',{0:140,9:90,12:40},24]
-  ]),
-  line('Burgerhuis',3,[
-    ['Vakwerkhuis',{0:45,1:30,2:20},5],['Stenen Stadshuis',{0:80,9:70,4:40},14],
-    ['Patriciërswoning',{9:160,12:60,10:30},25]
-  ]),
-  line('Diepe Mijn',4,[
-    ['Mijnschacht',{0:80,1:60,4:20},[4,3,2]],['Versterkte Mijn',{0:150,1:110,9:50},[8,6,4]],
-    ['Diepe Schacht',{9:250,12:90,11:40},[14,11,8]]
-  ]),
-  line('Kleiput',5,[
-    ['Kleigroeve',{0:60,1:40,2:30},10],['Oeverafgraving',{0:110,1:80,2:50},19],
-    ['Grote Kleiwinning',{0:160,9:120,12:40},32]
-  ]),
-  line('Steenbakkerij',6,[
-    ['Veldoven',{0:100,1:80,8:40},5],['Steenoven',{0:160,1:120,8:90},10],
-    ['Ringoven',{9:220,12:70,8:150},18]
-  ]),
-  line('Schapenweide en vlasakker',7,[
-    ['Weide & weefgetouw',{0:120,1:50,2:60},4],['Weverij',{0:180,9:90,3:80},8],
-    ['Lakenhal',{9:240,12:60,11:40},14]
-  ]),
-  line('Handelspost',8,[
-    ['Marktkraam',{0:100,1:100,3:50},15],['Handelshuis',{9:180,12:60,10:40},35],
-    ['Gildehuis der kooplieden',{9:300,12:120,11:80},60]
-  ]),
-  line('Kleine kapel',9,[
-    ['Houten Kapel',{0:120,1:150,9:40},1],['Stenen Dorpskapel',{9:200,12:50,10:30},2.5]
-  ]),
-  line('Bronsgieterij',10,[
-    ['Bronsoven',{1:150,9:80,6:40},3],['Klokkengieterij',{9:260,12:100,6:90,7:60},7]
-  ]),
-  line('Wolfoven',11,[
-    ['Wolfoven',{1:200,9:120,5:50},4],['Watergedreven smelterij',{9:320,12:110,11:60},9]
-  ]),
-  line('Pastorie & nonnerie',12,[
-    ['Kloosterverblijf',{0:150,9:100,10:20},4],['Abdijcomplex',{9:280,12:90,10:60},10]
-  ]),
-  line('Kerk',13,[
-    ['Parochiekerk',{9:300,12:100,11:50},4],['Kapittelkerk',{9:450,12:160,11:100,13:200},7]
-  ]),
-  line('Landhuis van de Heer',14,[
-    ['Heerenhuis',{9:400,12:150,11:80,13:100},1],['Kasteel / Burcht',{9:650,12:250,11:150,13:350},1.2]
-  ]),
-  line('Kathedraal',15,[
-    ['Kathedraal',{9:800,12:300,11:200,13:500},12],['Aartsbisdom Kathedraal',{9:1200,12:500,11:350,13:1000},20]
-  ])
-];
+// Generated by node build.cjs. Edit config/ and texts/ instead.
+const settings = {"pace":{"turns":200,"actions":3,"simulationMs":450,"windowHours":8,"turnsPerWindow":3,"strikeLimit":5,"goal":100,"maxPlayers":20,"firstYear":1050,"lastYear":1300,"eraTurns":[48,100,152],"legacy":{"windowTurns":4,"interval":10800000,"bank":8}},"balanceConfig":{"tradeLimits":[0,60,100,150,220],"tradeFeePercent":20,"tradePrices":[0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,0.1,1,2.5,2.5,1],"researchFactor":0.45,"repairPercent":25,"rebuildPercent":130,"rebuildProductionPercent":105,"itemIncome":0.05,"rareOdds":999999,"peoplePerFood":5,"hungryProduction":0.85,"blessingProduction":1.1,"growthPoints":5,"mixedGrowth":1.25,"giftMin":15,"giftMax":30,"tradeBonus":5,"tradePrestige":0.15,"legacyResearch":[16,25]},"buildings":[{"id":0,"name":"Houthakkerskamp","short":"Houtkamp","study":0,"lot":[19,27],"levels":[{"label":"Kamp","cost":{},"value":12,"duration":0},{"label":"Houtvesterspost","cost":{"0":40,"1":20},"value":22,"duration":0},{"label":"Houtzagerij","cost":{"0":90,"1":60,"12":20},"value":38,"duration":0},{"label":"Grote Houtmolen","cost":{"9":200,"12":80},"value":60,"duration":0}]},{"id":1,"name":"Steengroeve","short":"Groeve","study":0,"lot":[80,25],"levels":[{"label":"Oppervlaktegroeve","cost":{},"value":10,"duration":0},{"label":"Steenhouwerij","cost":{"0":45,"1":25},"value":19,"duration":0},{"label":"Diepe Groeve","cost":{"0":80,"1":90,"12":25},"value":33,"duration":0},{"label":"Meestergroeve","cost":{"9":180,"12":90},"value":52,"duration":0}]},{"id":2,"name":"Akkers","short":"Akkers","study":1,"lot":[27,71],"levels":[{"label":"Kleine Akkers","cost":{"0":25,"1":15},"value":[8,6],"duration":0},{"label":"Ploegland","cost":{"0":60,"1":40},"value":[15,12],"duration":0},{"label":"Drieslagstelsel","cost":{"0":120,"1":80,"12":30},"value":[26,20],"duration":0},{"label":"Graanschuur-landgoed","cost":{"9":220,"12":70},"value":[42,34],"duration":0}]},{"id":3,"name":"Boerenhoeve","short":"Hoeve","study":1,"lot":[40,51],"levels":[{"label":"Boerenhut","cost":{"0":30,"1":20,"2":15},"value":5,"duration":0},{"label":"Boerderij","cost":{"0":65,"1":45,"2":35},"value":12,"duration":0},{"label":"Grote Hoeve","cost":{"0":110,"2":60,"9":80},"value":22,"duration":0},{"label":"Heerenboerderij","cost":{"2":100,"9":180,"12":50},"value":35,"duration":0}]},{"id":4,"name":"Jachthut","short":"Jachthut","study":2,"lot":[10,54],"levels":[{"label":"Jachtkamp","cost":{"0":40,"1":20},"value":7,"duration":0},{"label":"Jachthuis","cost":{"0":85,"1":50,"2":20},"value":14,"duration":0},{"label":"Koninklijk Jachtslot","cost":{"0":140,"9":90,"12":40},"value":24,"duration":0}]},{"id":5,"name":"Burgerhuis","short":"Burgerhuis","study":3,"lot":[55,69],"levels":[{"label":"Vakwerkhuis","cost":{"0":45,"1":30,"2":20},"value":5,"duration":0},{"label":"Stenen Stadshuis","cost":{"0":80,"4":40,"9":70},"value":14,"duration":0},{"label":"Patriciërswoning","cost":{"9":160,"10":30,"12":60},"value":25,"duration":0}]},{"id":6,"name":"Diepe Mijn","short":"Mijn","study":4,"lot":[91,48],"levels":[{"label":"Mijnschacht","cost":{"0":80,"1":60,"4":20},"value":[4,3,2],"duration":0},{"label":"Versterkte Mijn","cost":{"0":150,"1":110,"9":50},"value":[8,6,4],"duration":0},{"label":"Diepe Schacht","cost":{"9":250,"11":40,"12":90},"value":[14,11,8],"duration":0}]},{"id":7,"name":"Kleiput","short":"Kleiput","study":5,"lot":[69,78],"levels":[{"label":"Kleigroeve","cost":{"0":60,"1":40,"2":30},"value":10,"duration":0},{"label":"Oeverafgraving","cost":{"0":110,"1":80,"2":50},"value":19,"duration":0},{"label":"Grote Kleiwinning","cost":{"0":160,"9":120,"12":40},"value":32,"duration":0}]},{"id":8,"name":"Steenbakkerij","short":"Bakoven","study":6,"lot":[79,57],"levels":[{"label":"Veldoven","cost":{"0":100,"1":80,"8":40},"value":5,"duration":0},{"label":"Steenoven","cost":{"0":160,"1":120,"8":90},"value":10,"duration":0},{"label":"Ringoven","cost":{"8":150,"9":220,"12":70},"value":18,"duration":0}]},{"id":9,"name":"Schapenweide en vlasakker","short":"Weide","study":7,"lot":[13,83],"levels":[{"label":"Weide & weefgetouw","cost":{"0":120,"1":50,"2":60},"value":4,"duration":0},{"label":"Weverij","cost":{"0":180,"3":80,"9":90},"value":8,"duration":0},{"label":"Lakenhal","cost":{"9":240,"11":40,"12":60},"value":14,"duration":0}]},{"id":10,"name":"Handelspost","short":"Handelspost","study":8,"lot":[54,48],"levels":[{"label":"Marktkraam","cost":{"0":100,"1":100,"3":50},"value":15,"duration":0},{"label":"Handelshuis","cost":{"9":180,"10":40,"12":60},"value":35,"duration":0},{"label":"Gildehuis der kooplieden","cost":{"9":300,"11":80,"12":120},"value":60,"duration":0},{"label":"Jaarmarkt","cost":{"9":450,"11":100,"12":160,"13":100},"value":75,"requiresStudy":14,"duration":0}]},{"id":11,"name":"Kleine kapel","short":"Kapel","study":9,"lot":[40,23],"levels":[{"label":"Houten Kapel","cost":{"0":120,"1":150,"9":40},"value":1,"duration":0},{"label":"Stenen Dorpskapel","cost":{"9":200,"10":30,"12":50},"value":2.5,"duration":0}]},{"id":12,"name":"Bronsgieterij","short":"Bronsoven","study":10,"lot":[66,36],"levels":[{"label":"Bronsoven","cost":{"1":150,"6":40,"9":80},"value":3,"duration":0},{"label":"Klokkengieterij","cost":{"6":90,"7":60,"9":260,"12":100},"value":7,"duration":0}]},{"id":13,"name":"Wolfoven","short":"Wolfoven","study":11,"lot":[88,82],"levels":[{"label":"Wolfoven","cost":{"1":200,"5":50,"9":120},"value":4,"duration":0},{"label":"Watergedreven smelterij","cost":{"9":320,"11":60,"12":110},"value":9,"duration":0}]},{"id":14,"name":"Pastorie & nonnerie","short":"Pastorie","study":12,"lot":[25,45],"levels":[{"label":"Kloosterverblijf","cost":{"0":150,"9":100,"10":20},"value":4,"duration":0},{"label":"Abdijcomplex","cost":{"9":280,"10":60,"12":90},"value":10,"duration":0}]},{"id":15,"name":"Kerk","short":"Kerk","study":13,"lot":[55,18],"requiresBuilding":11,"levels":[{"label":"Parochiekerk","cost":{"9":300,"11":50,"12":100},"value":4,"duration":0,"multiplier":1.5},{"label":"Kapittelkerk","cost":{"9":450,"11":100,"12":160,"13":200},"value":7,"duration":0,"multiplier":1.8}]},{"id":16,"name":"Landhuis van de Heer","short":"Landhuis","study":14,"lot":[42,84],"levels":[{"label":"Heerenhuis","cost":{"9":400,"11":80,"12":150,"13":100},"value":1,"duration":0},{"label":"Kasteel / Burcht","cost":{"9":650,"11":150,"12":250,"13":350},"value":1.2,"duration":0}]},{"id":17,"name":"Kathedraal","short":"Kathedraal","study":15,"lot":[66,13],"requiresBuilding":15,"levels":[{"label":"Kathedraal","cost":{"9":800,"11":200,"12":300,"13":500},"value":12,"duration":0,"multiplier":2.5},{"label":"Aartsbisdom Kathedraal","cost":{"9":1200,"11":350,"12":500,"13":1000},"value":20,"duration":0,"multiplier":3.2}]},{"id":18,"name":"Gerechtshof","short":"Gerechtshof","study":16,"lot":[15,11],"levels":[{"label":"Dorpswacht","cost":{"0":65,"1":50},"value":1,"fromTurn":20,"duration":0},{"label":"Vierschaar","cost":{"0":90,"9":45},"value":2,"fromTurn":60,"duration":0},{"label":"Grafelijk hof","cost":{"9":90,"12":20,"13":30},"value":3,"fromTurn":106,"duration":0}]},{"id":19,"name":"Rentmeestershuis","short":"Rentmeester","study":17,"lot":[83,86],"levels":[{"label":"Werf","cost":{"0":75,"1":60},"value":1,"fromTurn":32,"duration":0},{"label":"Bouwloods","cost":{"9":60,"10":25},"value":2,"fromTurn":78,"duration":0},{"label":"Ambachtshof","cost":{"9":120,"12":30},"value":3,"fromTurn":125,"duration":0}]}],"studies":[{"id":0,"name":"Start","requires":[],"era":0,"position":null,"duration":0,"cost":{}},{"id":1,"name":"Landbouw","requires":[],"era":0,"position":[0,0],"duration":5,"cost":{"0":30,"1":20}},{"id":2,"name":"Jachtkunst","requires":[],"era":0,"position":[0,3],"duration":6,"cost":{"0":40,"1":15}},{"id":3,"name":"Dorpsuitbreiding","requires":[1],"era":0,"position":[1,0],"duration":9,"cost":{"0":50,"1":40,"2":20}},{"id":4,"name":"Mijnbouw","requires":[2],"era":0,"position":[1,3],"duration":10,"cost":{"0":80,"1":60,"4":25}},{"id":5,"name":"Kleiwinning","requires":[1],"era":1,"position":[1,2],"duration":8,"cost":{"0":70,"1":50,"2":40}},{"id":6,"name":"Steenbakken","requires":[5],"era":1,"position":[2,2],"duration":10,"cost":{"0":100,"1":80,"8":50}},{"id":7,"name":"Textiel & weven","requires":[1],"era":1,"position":[1,1],"duration":10,"cost":{"0":90,"1":40,"3":50}},{"id":8,"name":"Handel & muntslag","requires":[3],"era":1,"position":[2,0],"duration":11,"cost":{"0":120,"1":100,"3":60}},{"id":9,"name":"Geloofsleer","requires":[6],"era":1,"position":[3,1],"duration":11,"cost":{"0":140,"1":120,"9":30}},{"id":10,"name":"Bronsgieten","requires":[4,6],"era":2,"position":[3,2],"duration":11,"cost":{"1":150,"6":40,"7":25,"9":80}},{"id":11,"name":"IJzersmeden","requires":[4],"era":2,"position":[2,3],"duration":11,"cost":{"1":200,"5":60,"9":120}},{"id":12,"name":"Kloosterorde","requires":[7,9],"era":2,"position":[4,0],"duration":11,"cost":{"0":180,"9":100,"10":40}},{"id":13,"name":"Kerkbouw","requires":[9,10],"era":2,"position":[4,2],"duration":12,"cost":{"9":300,"11":40,"12":80,"13":50}},{"id":14,"name":"Leenstelsel","requires":[11],"era":3,"position":[4,3],"duration":13,"cost":{"9":400,"11":80,"12":150,"13":150}},{"id":15,"name":"Meesterbouwkunst","requires":[13,14],"era":3,"position":[5,2],"duration":18,"cost":{"9":800,"11":200,"12":300,"13":500}},{"id":16,"name":"Gerechtelijkheid","requires":[3],"era":0,"position":[3,0],"duration":9,"cost":{"0":55,"1":35}},{"id":17,"name":"Domeinbeheer","requires":[5],"era":0,"position":[2,1],"duration":10,"cost":{"0":50,"1":45}},{"id":18,"name":"Koorzang en liturgie","requires":[12,15,16,17],"era":3,"position":[6,1],"duration":20,"cost":{"0":20,"1":10},"reward":{"14":1}}],"starts":{"base":{"people":[4,0,0,0],"buildings":{"0":1,"1":1},"stock":{"2":16},"studies":[]},"profiles":[{"id":0,"name":"Vruchtbare Rivierdelta · akkers en kleiput, +25% klei en baksteen","legacyName":"Vruchtbare Rivierdelta · akkers en kleiput, +25% klei en baksteen","buildings":{"2":1,"7":1},"stock":{},"studies":[],"legacyStudies":[1,5]},{"id":1,"name":"Rijke Heuvelrug · groeve II, 40 erts en 30 koper, goedkopere en productievere mijn","legacyName":"Rijke Heuvelrug · groeve II, 40 erts en 30 koper, goedkopere en productievere mijn","buildings":{"1":2},"stock":{"5":40,"6":30},"studies":[],"legacyStudies":[]},{"id":2,"name":"Oude Kloosterwoud · hout II, kluizenaar en korting op kerkelijke bouw","legacyName":"Oude Kloosterwoud · hout II, kluizenaar en korting op kerkelijke bouw","buildings":{"0":2},"stock":{},"studies":[],"legacyStudies":[]},{"id":3,"name":"Handelskruispunt · 60 gerst en 40 linnen, +20% handelsinkomsten","legacyName":"Handelskruispunt · handel, 60 gerst en 40 linnen, +20% handelsinkomsten","buildings":{},"stock":{"3":60,"10":40},"studies":[],"legacyStudies":[8]},{"id":4,"name":"Koninklijke Jachtgronden · hoeve II, +35% wild, −20% verbruik","legacyName":"Koninklijke Jachtgronden · jacht en hoeve II, +35% wild, −20% verbruik","buildings":{"3":2,"4":2},"stock":{},"studies":[],"legacyStudies":[1,2]}]},"raidsConfig":{"firstTurn":6,"gap":[5,7],"earlyUntil":152,"earlyPrice":1.5,"damageChance":0.32,"casualtyChance":0.006,"ransom":90,"loot":[12,16,20,24],"tribute":[16,22,28,34],"groups":[{"id":0,"name":"Wolf","base":[340,215],"cooldownWindows":3,"canHire":true,"canRaid":true},{"id":1,"name":"Raaf","base":[1540,400],"cooldownWindows":3,"canHire":true,"canRaid":true},{"id":2,"name":"Everzwijn","base":[1830,710],"cooldownWindows":3,"canHire":true,"canRaid":true}],"jobs":[{"id":0,"name":"Grondstoffen roven","fee":10,"chance":0.85},{"id":1,"name":"Voorwerp stelen","fee":28,"chance":0.22},{"id":2,"name":"Inwoner ontvoeren","fee":55,"chance":0.6},{"id":3,"name":"Inwoner vermoorden","fee":30,"chance":0.25}]},"configId":"580e7f6d002aceffeb26","copy":{"ui":{"verderSpelen":"Verder spelen","kennis":"Kennis","kaart":"Kaart","dorp":"Dorp","handel":"Handel","kroniek":"Kroniek","gebouwen":"Gebouwen","ranglijst":"Ranglijst","aanHetHof":"Aan het hof","verzamelingen":"Verzamelingen","onlineSpelen":"Online spelen","wereldEnHerstel":"Wereld en herstel","instellingen":"Instellingen","kroniekEnCollectie":"Kroniek en collectie","speluitleg":"Speluitleg","gratis":"Gratis","afkopen":"Afkopen","inhurenEnOpdrachtgeverHerkennen":"Inhuren en opdrachtgever herkennen","opentHetGerechtshofEnDeSheriff":"Opent het gerechtshof en de sheriff. Vanaf niveau II kun je invallen afkopen en vanaf III rovers inhuren en hun opdrachtgever herkennen.","opentHetRentmeestershuisVoorAutomatischHerstel":"Opent het rentmeestershuis voor automatisch herstel.","opent":"Opent","alOntdekt":"Al ontdekt","onderzoek":"Onderzoek","verbeteren1Actie":"Verbeteren · 1 actie","bouwen1Actie":"Bouwen · 1 actie","voorraad":"Voorraad","herstelInstellen":"Herstel instellen","gerechtshofOpenen":"Gerechtshof openen","gunstVragen":"Gunst vragen","maximum":"Maximum","ontvangen":"Ontvangen","geschenkOphalen":"Geschenk ophalen","verbeter":"Verbeter","geenVerbeteringMogelijk":"Geen verbetering mogelijk","vandaagGebruikt":"Vandaag gebruikt","vanafTijdperkIii":"Vanaf tijdperk III","gratisVerbeteren":"Gratis verbeteren","verhoogEenBestaandGebouwMetEen":"Verhoog één bestaand gebouw met één niveau.","onthulVoorwerp":"Onthul voorwerp","spelAfgelopen":"Spel afgelopen","alleBijzondereMomentenZijnVoorbij":"Alle bijzondere momenten zijn voorbij.","wachtOpEenBijzonderMomentIn":"Wacht op een bijzonder moment in je dorp.","elkNieuwVoorwerpGeeft1Aanzien":"Elk nieuw voorwerp geeft 1 aanzien.","bekijk":"Bekijk","vondstenBlijvenInDezeWereld":"Vondsten blijven in deze wereld.","vondstenBlijvenInDezeSimulatie":"Vondsten blijven in deze simulatie.","ditDorpIsGekoppeld":"Dit dorp is gekoppeld.","koppelJeAccountOmJeVerzameling":"Koppel je account om je verzameling te bewaren.","mijnCollectie":"Mijn collectie","hoogsteNiveau":"Hoogste niveau","dagelijksGeenActieNodig":"Dagelijks · geen actie nodig","uitzoomen":"Uitzoomen","inzoomen":"Inzoomen","mijnDorp":"Mijn dorp","voorbeeldMet20Dorpen":"Voorbeeld met 20 dorpen","wereldkaart":"Wereldkaart","pauzeren":"Pauzeren","verversen":"Verversen","overlaten":"Overlaten","lobby":"Lobby","sluiten":"Sluiten","jeLokaleDorpOpnieuwBeginnen":"Je lokale dorp opnieuw beginnen?","privecodeGekopieerdBewaarDezeVeilig":"Privécode gekopieerd. Bewaar deze veilig.","wereldcodeGekopieerd":"Wereldcode gekopieerd.","geenBeurtBeschikbaar":"Geen beurt beschikbaar","geenActiesMeer":"Geen acties meer","voorbereiding":"Voorbereiding","simulatie":"Simulatie","online":"Online","inwoners":"Inwoners ·","verbeterNaar":"Verbeter naar","opbrengst":"Opbrengst ·","bouwkosten":"Bouwkosten ·","vereisten":"Vereisten ·","tijdperk":"Tijdperk","klaar":"Klaar","bekijken":"Bekijken","alleKennisOntdekt":"Alle kennis ontdekt","toonTop":"Toon top","toonAlle":"Toon alle","aanzien":"Aanzien","rovers":"Rovers"},"pages":{"graanEnWildVersnellenGroei":"Graan en wild versnellen groei","eenmalig":"Eenmalig +","vervolgonderzoek":"Vervolgonderzoek","geen":"Geen","nog":"Nog","ontdekt":"Ontdekt","onderzoeken":"Onderzoeken","kosten":"Kosten","vereist":"Vereist ·","bekijkInDeKennisboom":"Bekijk in de kennisboom","erLooptAlOnderzoekNaar":"Er loopt al onderzoek naar","onderzoekEerstDeOnderstreepteVoorkennis":"Onderzoek eerst de onderstreepte voorkennis.","onderzoeken1Actie":"Onderzoeken · 1 actie","naarDorp":"Naar Dorp","voorDezeOudeMeldingIsGeen":"Voor deze oude melding is geen uitsplitsing opgeslagen.","geenDirecteVoorraadwijziging":"Geen directe voorraadwijziging.","ikVraagIn":"Ik vraag in","kiesTweeVerschillendeGrondstoffen":"Kies twee verschillende grondstoffen.","biedMeerAanVoorMinstensEen":"Bied meer aan voor minstens één stuk.","aanbieden":"Aanbieden","aantalAanbieden":"Aantal aanbieden","aantalOntvangen":"Aantal ontvangen","jouwAanbod":"Jouw aanbod","gepauzeerd":"Gepauzeerd","accepteren":"Accepteren","max":"Max.","handelenKost1Actie":"Handelen kost 1 actie","handelspartners":"Handelspartners ·","nogGeenAndereHandelsposten":"Nog geen andere handelsposten.","plaatsenEnAccepterenKostenIederEen":"Plaatsen en accepteren kosten ieder één transactie voor wie klikt.","aanbiedenOfAccepterenKost1Actie":"Aanbieden of accepteren kost 1 actie.","bonusPerDorpspaarEenmaalPerTijdvak":"Bonus per dorpspaar eenmaal per tijdvak bij een waarde van minstens 5 per partij. De handelsteller stijgt maximaal eenmaal per beurt.","kiesEenOnderzoekJeBetaaltBij":"Kies een onderzoek. Je betaalt bij de start en kunt één onderwerp tegelijk onderzoeken.","onderzoekVolgtDeTijdperkenVanDeze":"Onderzoek volgt de tijdperken van deze wereld.","nogGeenGebeurtenissen":"Nog geen gebeurtenissen.","erStaanNogGeenAanbiedingenOpen":"Er staan nog geen aanbiedingen open.","beschikbaar":"Beschikbaar","vergrendeld":"Vergrendeld","bedevaart":"Bedevaart","eensPerTienBeurtenTweeBeurten":"Eens per tien beurten · twee beurten +10% productie. Het ontvangende dorp krijgt 2 religie en 0,2 aanzien.","ikBied":"Ik bied","verkopen":"Verkopen","ikOntvang":"Ik ontvang","directRuilen":"Direct ruilen"},"lobby":{"optioneelAanmelden":"Optioneel aanmelden","nieuweWereldMaken":"Nieuwe wereld maken","nieuwDorpStichten":"Nieuw dorp stichten","wereldcodeKopieren":"Wereldcode kopiëren","privecodeKopieren":"Privécode kopiëren","tonenOfVerbergen":"Tonen of verbergen","naarDeLobby":"Naar de lobby","naarMijnDorp":"Naar mijn dorp","ditDorpBlijvendKoppelen":"Dit dorp blijvend koppelen","afmelden":"Afmelden","terug":"Terug","aanmelden":"Aanmelden","registreren":"Registreren","mijnCodes":"Mijn codes","kroniekKoppelen":"Kroniek koppelen","andereWereld":"Andere wereld","lokaleSimulatie":"Lokale simulatie","totDeEindstand":"Tot de eindstand","simulatieOpnieuwStarten":"Simulatie opnieuw starten","kiesEenNaamEnEenDorpszegel":"Kies een naam en een dorpszegel. Je kunt zonder e-mailadres spelen.","dorpsnaam":"Dorpsnaam","dorpszegel":"Dorpszegel","kiesTotDrieRegelsVoorEen":"Kies tot drie regels voor een nieuwe wereld. Met elke voltooide gastwereld als host ontgrendel je een regel.","wereldcode":"Wereldcode","privecodeVoorHerstelOpEenAnder":"Privécode voor herstel op een ander apparaat","deelDezeWereldcodeMetVrienden":"Deel deze wereldcode met vrienden","bewaarJePrivecodeApart":"Bewaar je privécode apart","wieBeideCodesHeeftBestuurtJouw":"Wie beide codes heeft, bestuurt jouw dorp. Bewaar ze in je wachtwoordmanager voor je van browser wisselt. Zonder privécode en browsergegevens is herstel onmogelijk.","optioneelVoorKroniekXpNieuweVerzamelingen":"Optioneel voor kroniek-XP. Nieuwe verzamelingen horen bij hun wereld. Voor het herstel van je dorp gebruik je altijd de twee codes.","eMailadres":"E-mailadres","wachtwoord":"Wachtwoord","simuleerDeOntwikkelingVanJeDorp":"Simuleer de ontwikkeling van je dorp met een actieve bouwstrategie. De simulatie wordt lokaal bewaard.","nieuwBegin":"Nieuw begin","opslaanInDezeBrowserLuktNiet":"Opslaan in deze browser lukt niet. Bewaar je beide codes apart.","nee":"Nee","gebruikJeWereldcodeEnPrivecodeOm":"Gebruik je wereldcode en privécode om verder te spelen.","geenVerbindingProbeerHetOpnieuw":"Geen verbinding. Probeer het opnieuw.","inDeLobby":"In de lobby","verwijderen":"Verwijderen","jijBentDeHost":"Jij bent de host","wachtenOpDeHost":"Wachten op de host","startGame":"Start Game","privecodeBewaren":"Privécode bewaren","dorpOpslaan":"Dorp opslaan","wereldcodeEnHerstel":"Wereldcode en herstel","lobby":"Lobby ·","hetSpelIsGestartJeEerste":"Het spel is gestart. Je eerste beurt staat klaar.","verderSpelenOpWereld":"Verder spelen op wereld ","neeWistOokDePrivecodeOp":"Nee wist ook de privécode op dit apparaat. Bewaar die apart als je later terug wilt.","deelDezeCodeMetJeVrienden":"Deel deze code met je vrienden. Bewaar je privécode voor herstel.","deServerReageertNiet":"De server reageert niet.","vulDePrivecodeVanDitDorp":"Vul de privécode van dit dorp in.","hierStaatAlEenDorpOp":"Hier staat al een dorp op dit apparaat. Kies Verder spelen.","vulEerstJeDorpsnaamIn":"Vul eerst je dorpsnaam in.","aanmeldenNietBeschikbaar":"Aanmelden niet beschikbaar.","bevestigJeEMailadresEnMeld":"Bevestig je e-mailadres en meld je opnieuw aan.","hetSpelIsGestart":"Het spel is gestart.","spelerVerwijderd":"Speler verwijderd.","dorpOpgeslagen":"Dorp opgeslagen.","beurt":"Beurt","beurtAfgerondDeVolgendeOpbrengstKomt":"Beurt afgerond. De volgende opbrengst komt automatisch."},"council":{"vernieuwen":"Vernieuwen…","herbouwen":"Herbouwen","herstellen":"Herstellen","automatischHerstel":"Automatisch herstel","herbouwHet":"Herbouw het","jeOnderzoekt":"Je onderzoekt","bouwHet":"Bouw het","ontwikkelEerst":"Ontwikkel eerst","gerechtshof":"Gerechtshof","alIngehuurdInDitTijdvak":"Al ingehuurd in dit tijdvak.","eenPerTijdvakPrijsInRijkdom":"Eén per tijdvak · prijs in rijkdom. Kans na afkoopkeuze.","uitlegOverOvervallen":"Uitleg over overvallen","jeEersteOverval":"Je eerste overval","begrepen":"Begrepen","overvallen":"Overvallen","latenDoorgaan":"Laten doorgaan","rentmeester":"Rentmeester","geenBeschadigdeGebouwen":"Geen beschadigde gebouwen","gebouwBekijken":"Gebouw bekijken","voorwerp":"Voorwerp","volledigHersteld":"Volledig hersteld","simuleren":"Simuleren","jeKrijgtDeHelftVanDe":"Je krijgt de helft van de buit.","eenVoorwerpWisseltVanDorp":"Een voorwerp wisselt van dorp.","eenDodeFalenKost1Aanzien":"Eén dode. Falen kost 1 aanzien.","inhurenVereistEenAnderOnlineDorp":"Inhuren vereist een ander online dorp.","beantwoordEerstDeVorigeInval":"Beantwoord eerst de vorige inval."},"suggestions":{"roversEnGerechtshof":"Rovers en gerechtshof","sheriffNogNietBeschikbaarBekijkDe":"Sheriff nog niet beschikbaar · Bekijk de vereisten","onthulEenVoorwerp":"Onthul een voorwerp","gebouwen":"Gebouwen ·","onderzoeken":"Onderzoeken ·","handelVerkopenOfRuilen":"Handel · verkopen of ruilen","bedevaartBeschikbaar":"Bedevaart beschikbaar","openDeLobbyOmHetSpel":"Open de lobby om het spel te starten","wachtenOpDeHostDorpVoorbereiden":"Wachten op de host · Dorp voorbereiden","eindstand":"Eindstand ·","beantwoordDeInval":"Beantwoord de inval","onthulJeVoorwerp":"Onthul je voorwerp ·","wachtenOpDeAndereDorpen":"Wachten op de andere dorpen","jeVolgendeBeurtKomtVanzelfBeschikbaar":"Je volgende beurt komt vanzelf beschikbaar","deSimulatieSpeeltJeBeurten":"De simulatie speelt je beurten","alleActiesGebruikt":"Alle acties gebruikt","bouw":"Bouw","haalJeGeschenkenOpAanHet":"Haal je geschenken op aan het hof","maakEenBedevaart":"Maak een bedevaart","bekijkDeHandelspost":"Bekijk de handelspost","spaarGrondstoffenVoorJeVolgendeBeurt":"Spaar grondstoffen voor je volgende beurt","deelDeWereldcodeVoorDeStart":"Deel de wereldcode vóór de start.","tijdvakVan":"Tijdvak van","jeOntvangtAutomatischGrondstoffenBijDe":"Je ontvangt automatisch grondstoffen bij de beurtstart.","suggestie":"Suggestie","eindstand2":"Eindstand","volgendeBeurt":"Volgende beurt"},"world":{"goods":{"hout":"Hout","steen":"Steen","graan":"Graan","gerst":"Gerst","vlees":"Wild vlees","ijzererts":"IJzererts","koper":"Koper","tin":"Tin","klei":"Klei","baksteen":"Baksteen","linnen":"Wol/linnen","brons":"Brons","smeedijzer":"Smeedijzer","rijkdom":"Rijkdom","religie":"Religie","aanzien":"Aanzien"},"modifiers":["Koninklijke Subsidie · 100 hout, 100 steen, 50 graan en handelskennis","Gouden Eeuw · +25% productie","Vrijgevige Vorst · +0,5% gunst tot 10%","De Kleine IJstijd · dubbel verbruik en −20% akkers","Zware Tienden · −25% rijkdom","IJzeren Tucht · rentmeester werkt op 55%","Wispelturige Markt · twee prijzen wisselen elke 10 beurten","Gilde van Bouwmeesters · extra verbetering elke 20 beurten","Kloosterhervorming · −1% onderzoekskosten per kloosterling","Wedloop om de Kroon · aanzien ×0,8 tot iemand 50 haalt, daarna ×1,5"],"events":["Zachte zomer · +25% akkers","Koninklijke jaarmarkt · +20% verkoop","Grote pelgrimstocht · religie telt ×1,5","Zware regenval · −20% klei en steen, +15% akkers"],"ages":["Overleven","Ambacht, handel en geloof","Metaal en kloosterleven","Adel en eindsprint"],"phases":["Vestiging","Uitwisseling","Organisatie","Gezag"],"population":["Boeren","Burgers","Monniken","Nonnen","Sheriff"],"stages":["Hoeve","Gehucht","Dorp","Marktstad","Burcht","Kathedraalstad"]},"events":{"eenKunstenaarBezoektHetDorp":"Een kunstenaar bezoekt het dorp","deEersteBurger":"De eerste burger","eenEdeleLeidtDeJacht":"Een edele leidt de jacht","jachthutIiEn10Inwoners":"Jachthut II en 10 inwoners","deEersteMonnikKomtHierWonen":"De eerste monnik komt hier wonen","deEersteMonnik":"De eerste monnik","deHeerNeemtZijnIntrek":"De heer neemt zijn intrek","landhuisI":"Landhuis I","eenKardinaalBezoektDeKerk":"Een kardinaal bezoekt de kerk","kerkEnEenMonnik":"Kerk en een monnik","voorwerp":"Voorwerp #","jeVerzamelingIsCompleet":"Je verzameling is compleet."},"log":{"eerst":"Eerst","vanafBeurt":"Vanaf beurt","eerstHerstellen":"Eerst herstellen","eerstHerbouwen":"Eerst herbouwen","inAanbouwNog":"In aanbouw · nog","inOnderzoek":"In onderzoek","erLooptAlOnderzoek":"Er loopt al onderzoek","bouwGestart":"Bouw gestart ·","onderzoekGestart":"Onderzoek gestart ·","geschonken":"Geschonken ·","onderzocht":"Onderzocht ·","gebouwd":"Gebouwd ·","eenNieuweInwonerHeeftZichGevestigd":"Een nieuwe inwoner heeft zich gevestigd.","beurtopbrengst":"Beurtopbrengst","ongeldigeKeuze":"Ongeldige keuze.","dezeWereldregelIsNogVergrendeld":"Deze wereldregel is nog vergrendeld.","dezeWereldIsVolOfAfgelopen":"Deze wereld is vol of afgelopen.","kiesEenDorpsnaamVan1Tot":"Kies een dorpsnaam van 1 tot 24 tekens.","dezeNaamBestaatAl":"Deze naam bestaat al.","geenTransactiesMeerDezeBeurt":"Geen transacties meer deze beurt.","dezePartijIsTeGroot":"Deze partij is te groot.","bouwEerstEenHandelspost":"Bouw eerst een handelspost.","ditAanbodIsVerlopen":"Dit aanbod is verlopen.","onvoldoendeVoorraadBijEenVanBeide":"Onvoldoende voorraad bij een van beide dorpen.","ditAanbodIsTijdelijkGepauzeerd":"Dit aanbod is tijdelijk gepauzeerd.","vriendenruilVoltooid":"Vriendenruil voltooid ·","controleerJeVoorraad":"Controleer je voorraad.","deKoersIsGewijzigdVerversEn":"De koers is gewijzigd. Ververs en controleer de ruil.","geruildBijDeHandelspost":"Geruild bij de handelspost ·","verkocht":"Verkocht ·","ruilAangebodenOpDeVriendenmarkt":"Ruil aangeboden op de vriendenmarkt.","hetTijdperkIsAfgelopen":"Het tijdperk is afgelopen.","handelEerstDeOpenstaandeInvallenAf":"Handel eerst de openstaande invallen af.","automatischHerstelAan":"Automatisch herstel aan.","automatischHerstelUit":"Automatisch herstel uit.","dezeBeloningIsAlOpgehaald":"Deze beloning is al opgehaald.","maximaleGunstBereikt":"Maximale gunst bereikt.","koninklijkeGunst":"Koninklijke gunst · +","geschenk":"Geschenk · +","geenVolgendeBouwlaag":"Geen volgende bouwlaag.","geenBeurtenMeerInDitTijdvak":"Geen beurten meer in dit tijdvak.","jeActiesZijnOpKiesVolgende":"Je acties zijn op. Kies Volgende beurt.","controleerKennisTijdperkEnKosten":"Controleer kennis, tijdperk en kosten.","dezeBedevaartIsNogNietMogelijk":"Deze bedevaart is nog niet mogelijk.","eenPelgrimUit":"Een pelgrim uit","bedevaartNaar":"Bedevaart naar","onbekendeSpelactie":"Onbekende spelactie.","herstelNietBeschikbaarOfOnvoldoendeVoorraad":"Herstel niet beschikbaar of onvoldoende voorraad.","herstelUitgesteld":"Herstel uitgesteld","automatischAfgerond":"Automatisch afgerond ·"},"raids":{"ongeldigDoelOfOpdracht":"Ongeldig doel of opdracht.","inhuurIsNuNietBeschikbaar":"Inhuur is nu niet beschikbaar.","controleerDePrijsEnJeRijkdom":"Controleer de prijs en je rijkdom.","geenGeschiktVoorwerp":"Geen geschikt voorwerp.","ditDorpHeeftGeenVolgendeBeurt":"Dit dorp heeft geen volgende beurt meer.","geenGroepBeschikbaarVoorDitDorp":"Geen groep beschikbaar voor dit dorp.","opdrachtVervallen":"Opdracht vervallen","doelVertrokkenJeInzetIsTeruggestort":"Doel vertrokken. Je inzet is teruggestort.","boer":"Boer","burger":"Burger","monnik":"Monnik","non":"Non","losgeld":"Losgeld","dezeAanvalIsAlAfgehandeld":"Deze aanval is al afgehandeld.","afkopenIsNietMogelijk":"Afkopen is niet mogelijk.","afgekocht":"Afgekocht","invalGeslaagd":"Inval geslaagd","invalMislukt":"Inval mislukt","geenBuit":"Geen buit.","helftOntvangen":"Helft ontvangen.","geenBeloning":"Geen beloning"},"collection":["Witte Albino Hert","Tamme Bruine Beer met Halsband","Gouden Fazant","Zeldzame Witte Raaf","Nestelende Ooievaars op een Wiel","Zwarte Zwaan in de Beek","Eekhoorn met een Gouden Eikel","Koppeltje Pauwen","Verdwaalde Kameel van een Koopman","Slapende Vos onder een Eik","Kudde Zwarte Schapen","Witte Valk op een Jachtstok","Das bij zijn Burcht","Uil met Grote Gele Ogen","Wilde Zwijnfamilie met Biggetjes","Egel met Appeltjes op zijn Rug","Otter aan de Rivieroever","Stevige Trekpaard-hengst","Kattenfamilie bij de Schuur","Zeldzame Witte Ezel","Vergulde Koninklijke Koets","Bonte Zigeunerwagen","Omgevallen Hooiwagen met Slapende Boer","Kar Vol Tonnen met Zeldzame Wijn","Gepantserde Schatkistwagen","Kleine Handkar met Verse Bloemen","Kar van een Rondreizende Alchemist","Koets met Zes Zwarte Paarden","Houten Kooiwagen met Exotische Vogel","Kar met een Reusachtige Kerkklok","Versierde Bruidskoets","Oude Versleten Kruiwagen met Mos","Slee voor in de Winter","Handkar van een Kaasboer","Kar met Marmeren Beeldhouwwerk","Reizende Theaterwagen (Poppenkast)","Koningsblauwe Zijde-banier met Gouden Leeuw","Purperen Vlag van de Keizer","Gescheurde Piratenvlag aan Hoge Paal","Witte Vredesvlag met Olijftak","Banier van de Gouden Kelk","Vlag met Twee Gekruiste Sleutels","Zilveren Maan-banier","Rode Draak-standaard","Vlag van de Brouwersgilde","Groene Woudlopers-banier","Zwart-Wit Geblokte Toernooivlag","Vlag met een Gouden Korenaar","Zonnewiel-vaandel","Banier met een Witte Eenhoorn","Vlag van de Zeevaarders","Oude Verweerde Strijdvlag","Oude Keltische Menhir (Staande Steen)","Marmeren Standbeeld van de Stichter","Stenen Zonnewijzer op een Sokkel","Overwoekerde Romeinse Zuil","Bronzen Standbeeld van een Ridder","Wensput met Gouden Munten","Houten Wegwijzer naar Verre Steden","Klein Stenen Bruggetje met Klimop","Oude Schandpaal op het Dorpsplein","Stenen Leeuw bij de Dorpsingang","Eeuwenoude Dikke Knoestige Eik","Kring van Paddenstoelen (Heksenkring)","Klein Kapelletje met Brandende Kaarsjes","Stenen Obelisk met Onbekende Tekens","Standbeeld van een Biddende Monnik","Zeldzame Rozenstruik in Volle Bloei","Oude Verlaten Wachttoren-ruïne","Bronzen Fontein met Vissen","Gedenksteen voor de Eerste Oogst","Houten Galg (Puut ter Afweer)","Kleine Bijenkorf-tuin met Bloemen","Standbeeld van een Gouden Kalf","Stenen Doopvont in de Openlucht","Koperen Weerhaan op een Hoge Paal","Het Verloren Gedicht van de Eerste Koning","Perkamentrol met Oorspronkelijk Dorpshandvest","Kaart van een Onbekend Eiland","Liefdesbrief van een Ridder aan een Non","Recept voor de Perfecte Middeleeuwse Mede","Profetie van de Drie Zonnen","Lied van de Vrolijke Steenhouwer","Dagboekfragment van Verdwaalde Pelgrim","Zegelring van de Aartsbisschop","Gouden Veer van de Kroniekschrijver","Boekrol met Sterrenbeelden (Tweelingen)","Oude Belastinglijst op Kleitablet","Fabel van de Vos en de Raaf","Tekening van een Vliegende Machine","Lijst met Alle Namen van de Eerste Dorpelingen","Gebed voor een Goede Oogst (in Gouddraad)","Geheime Code van het Metselaarsgilde","Spotdicht op de Buurman","Zilveren Astrolabium","Fragment van een Oude Kroniek","De Ballade van de Bronzen Klok","Perkament met Vreemde Alchemistische Formule","Het Gouden Boek van de Eeuwige Vriendschap"],"help":{"goal":"Bereik als eerste {goal} aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na {turns} beurten wint de hoogste score.","clock":"De host start het spel vanuit de lobby. Online heb je {turns} beurten per {hours} uur.","steward":"De rentmeester rondt ongebruikte beurten af. Handel is apart begrensd. Hof en inhuur blijven handmatig. Rovers komen vanaf beurt {first}. Open het schild voor de regels.","classic":"Ongebruikte beurten vervallen.","actions":"Na {strikes} tijdvakken achter elkaar zonder afgeronde beurt word je verwijderd. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag {actions} acties doen, zoals bouwen, onderzoeken of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. Overlaten telt ook als afgeronde beurt en laat de rentmeester een keuze maken.","research":"Per dorp kun je één onderwerp tegelijk onderzoeken. Je betaalt bij de start. Elke afgeronde beurt telt mee, ook bij afwezigheid.","court":"Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort.","map":"Sleep en zoom op de kaart.","gift":"Ontvang {min} tot {max} hout, steen, graan, gerst of wild vlees.","raids":"Vanaf beurt {first} kunnen rovers je dorp overvallen. De wachttijd per groep voor een nieuwe inval in hetzelfde dorp is als volgt. {groups}.","raidTiming":"Een inval begint vóór de opbrengst van je beurt. Bekijk de gevolgen in de kroniek.","sheriff":"I · Eén sheriff woont in je dorp.\nII · Koop invallen af. Bij afwezigheid betaal je automatisch als je genoeg voorraad hebt.\nIII · Huur rovers in en herken opdrachtgevers.","journal":"{event}\nBeurt {turn} · {receipt}","stock":"{name} · {amount}\n{change} per beurt (netto)","trade":"Je ontvangt {received} {resource} · {fee}% handelskosten, naar beneden afgerond.","lobby":"Na de start kan niemand meer aansluiten. {turns} beurten per {hours} uur. Na {strikes} lege tijdvakken op rij vervalt je plek.","collection":"Een intact voorwerp geeft 1 aanzien en {income} per beurt. Schade verlaagt beide. × betekent verloren of gestolen.","shortage":"Voedseltekort · −{loss}% productie","growth":"Gevarieerd eten · +{bonus}% groei","ransom":"Tot {amount} rijkdom. Falen kost 1 aanzien.","tradeBonus":"Na een ruil ontvangen beide dorpen {wealth} rijkdom en {prestige} aanzien."},"buildings":{"wood":"{value} hout","stone":"{value} steen","fields":"{first} graan en {second} gerst","farms":"ruimte voor {value} boeren","hunting":"{value} wild vlees","housing":"ruimte voor {value} burgers","mine":"{first} erts, {second} koper en {third} tin","clay":"{value} klei","bricks":"{value} baksteen uit klei en hout","cloth":"{value} wol/linnen","trade":"+{value}% verkoopprijs","transactions":"en {level} transacties","chapel":"{value} religie en een pastoor","bronze":"{value} brons uit koper en tin","iron":"{value} smeedijzer uit erts","abbey":"ruimte voor {value} monniken en {value} nonnen","church":"{value} religie × {multiplier}","manor":"de heer verzamelt aanzien","castle":"{bonus}% aanzien","sheriff":"1 sheriff","steward":"{value} herstelpunt(en) per beurt","production":"{value} {resource}","duration":"{turns} beurt(en)"}}};
 
 
-const frontier = Object.freeze({
-  turns:3, limit:[0,60,100,150,220], gangs:['Wolf','Raaf','Everzwijn'],
-  fees:[10,28,55,30], chances:[.85,.22,.60,.25],
-  jobs:['Grondstoffen roven','Voorwerp stelen','Inwoner ontvoeren','Inwoner vermoorden'],
-  buying:[16,22,28,34], loot:[12,16,20,24], damage:.32, itemIncome:.05,
-  research:[16,25], construction:[[20,60,106],[32,78,125]],
-  phases:['Vestiging','Uitwisseling','Organisatie','Gezag']
+
+// The compiler resolves names to stable save slots. Never use JSON file order as an ID.
+const { buildings, studies, balanceConfig, pace, raidsConfig, starts, copy } = settings;
+const { modifiers, events, ages } = copy.world;
+const goods = Object.values(copy.world.goods);
+const seals = starts.profiles.map(p => p.legacyName ?? p.name);
+const sealLabel = (s,i) => s.academy ? starts.profiles[i].name : seals[i];
+
+const rules = {
+  ...pace.legacy, turns:pace.turns, actions:pace.actions,
+  windowMs:pace.windowHours*3600000, strikeLimit:pace.strikeLimit,
+  goal:pace.goal, maxPlayers:pace.maxPlayers, odds:balanceConfig.rareOdds
+};
+// Immutable historical values for villages saved before the clock was persisted.
+const originalTiming = Object.freeze({
+  turns:200, actions:3, windowHours:8, turnsPerWindow:3, strikeLimit:5,
+  goal:100, firstYear:1050, lastYear:1300, eraTurns:[48,100,152]
 });
-studies.push(
-  {name:'Gerechtelijkheid',cost:{0:55,1:35},requires:[3],era:0},
-  {name:'Domeinbeheer',cost:{0:50,1:45},requires:[5],era:0}
-);
-buildings[10].levels.push({label:'Jaarmarkt',cost:{9:450,12:160,11:100,13:100},value:75});
-buildings.push(
-  line('Gerechtshof',16,[
-    ['Dorpswacht',{0:65,1:50},1],['Vierschaar',{0:90,9:45},2],['Grafelijk hof',{9:90,12:20,13:30},3]
-  ]),
-  line('Rentmeestershuis',17,[
-    ['Werf',{0:75,1:60},1],['Bouwloods',{9:60,10:25},2],['Ambachtshof',{9:120,12:30},3]
-  ])
-);
+const timing=s=>s ? s.timing??originalTiming : pace;
+const windowMs=s=>Math.round(timing(s).windowHours*3600000); // Same as wake_frontier().
+const age=(turn,s)=>timing(s).eraTurns.filter(n=>turn>=n).length;
+function year(turn,s){
+  const cfg=timing(s);
+  return cfg.firstYear+turn*((cfg.lastYear-cfg.firstYear)/cfg.turns);
+}
+const frontier = Object.freeze({
+  turns:pace.turnsPerWindow, limit:balanceConfig.tradeLimits,
+  gangs:raidsConfig.groups.map(g=>g.name),
+  fees:raidsConfig.jobs.map(j=>j.fee), chances:raidsConfig.jobs.map(j=>j.chance),
+  jobs:raidsConfig.jobs.map(j=>j.name), buying:raidsConfig.tribute, loot:raidsConfig.loot,
+  damage:raidsConfig.damageChance, itemIncome:balanceConfig.itemIncome,
+  research:balanceConfig.legacyResearch, phases:copy.world.phases,
+  construction:buildings.slice(18).map(b=>b.levels.map(l=>l.fromTurn))
+});
+const curriculum = {
+  duration:studies.map(t=>t.duration), materialFactor:balanceConfig.researchFactor,
+  finale:18, finalFaith:studies[18].reward?.[14]??0
+};
 const health=(s,i)=>(s.hp?.[i]??4)/4;
 const tradeMax=s=>s.hp?Math.floor(frontier.limit[s.level[10]]*health(s,10)):100000;
-const tradeLeft=s=>s.hp?Math.max(0,s.level[10]-s.traded):Math.max(0,rules.actions-s.used);
-const windowSize=s=>s.hp?frontier.turns:rules.windowTurns;
-
-// Stable IDs. Zero is basic construction, never a discovery.
-const curriculum={
-  duration:[0,5,6,9,10,8,10,10,11,11,11,11,11,12,13,18,9,10,20],
-  materialFactor:.45,
-  finale:18, finalFaith:1
-};
-studies.push({name:'Koorzang en liturgie',cost:{0:20,1:10},requires:[12,15,16,17],era:3});
+const tradeLeft=s=>s.hp?Math.max(0,s.level[10]-s.traded):Math.max(0,timing(s).actions-s.used);
+const windowSize=s=>s.hp?timing(s).turnsPerWindow:4;
 const studyCount=s=>s.academy?studies.length:s.hp?18:16;
-const sealLabel=(s,i)=>s.academy?seals[i].replace('handel, ','').replace('jacht en ',''):seals[i];
+
+// Only plain text. Placeholders are substituted once, including when values contain braces.
+function words(template, values={}) {
+  return template.replace(/\{(\w+)\}/g, (token,key)=>Object.hasOwn(values,key)?String(values[key]):token);
+}
 
 
 
 // turn counts completed turns. Old saves have no open turn yet.
 const turnNumber = s => s.turn + Number(!!s.open);
-const actionsLeft = s => s.open ? rules.actions - s.used : 0;
+const actionsLeft = s => s.open ? timing(s).actions - s.used : 0;
 const population = s => s.people.reduce((a,b)=>a+b,0)+Number(!!s.level[18]);
 function value(s,i) {
   const v=buildings[i].levels[s.level[i]-1]?.value??0;
@@ -959,45 +854,32 @@ function record(s,message,before) {
 
 function village(w,name,seal,turn) {
   const s = {
-    name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:[4,0,0,0], growth:0,
+    name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:starts.base.people.slice(), growth:0,
     level:Array(w.version>=3?buildings.length:18).fill(0), learned:[0], favor:0, days:{}, coupons:0,
     hungry:false, blessing:0, lastVisit:-10, trades:0, log:[], finds:[], moments:{}, displays:[], slots:[0,0,0,0],
     automatic:0
   };
   if (w.version>=3) Object.assign(s,{
     hp:buildings.map(()=>4),ruins:{},hit:{},traded:0,bonusPairs:{},history:[],lost:[],replacements:[],
-    upkeep:false,notices:[],noticeSeq:0,raids:[],raidGuide:"waiting",nextRaid:6,visits:[-3,-3,-3],hired:-1
+    upkeep:false,notices:[],noticeSeq:0,raids:[],raidGuide:"waiting",nextRaid:raidsConfig.firstTurn,visits:raidsConfig.groups.map(g=>-g.cooldownWindows),hired:-1
   });
-  s.level[0]=s.level[1]=1;
-  s.stock[2]=16;
-  if (seal===0) {
-    s.level[2]=s.level[7]=1;
-    s.learned.push(1,5);
-  }
-  if (seal===1) {
-    s.level[1]=2;
-    s.stock[5]=40;
-    s.stock[6]=30;
-  }
-  if (seal===2) s.level[0]=2;
-  if (seal===3) {
-    s.stock[3]=60;
-    s.stock[10]=40;
-    s.learned.push(8);
-  }
-  if (seal===4) {
-    s.level[3]=s.level[4]=2;
-    s.learned.push(1,2);
+  const profile=starts.profiles[seal];
+  for (const part of [starts.base,profile]) {
+    for(const [id,n] of Object.entries(part.buildings)) if(id<s.level.length)s.level[id]=n;
+    for(const [id,n] of Object.entries(part.stock))s.stock[id]+=n;
+    const known=w.version>=4?part.studies:part.legacyStudies||[];
+    for(const id of known)if(!s.learned.includes(id))s.learned.push(id);
   }
   if (hasMod(w,1)) {
     s.stock[0]+=100;
     s.stock[1]+=100;
     s.stock[2]+=50;
-    if (!s.learned.includes(8)) s.learned.push(8);
+    if (w.version<4 && !s.learned.includes(8)) s.learned.push(8);
   }
   if(w.version>=4){
+    const { legacy, maxPlayers, simulationMs, ...current }=timing(w.players[0]?.s);
+    s.timing={...current,eraTurns:current.eraTurns.slice()};
     s.academy={active:null,last:null};
-    s.learned=[0];
   }
   record(s,sealLabel(s,seal),goods.map(()=>0));
   return s;
@@ -1011,22 +893,24 @@ function quote(w,s,kind,id) {
   const entry=learn ? studies[id] : b?.levels[s.level[id]];
   if (!entry || (learn && s.learned.includes(id))) return null;
   let lock='';
-  if (learn && !s.academy && entry.era>age(turnNumber(s))) lock='Tijdperk '+(entry.era+1);
+  if (learn && !s.academy && entry.era>age(turnNumber(s),s)) lock=(copy.ui.tijdperk+' ')+(entry.era+1);
   if (learn) {
     const missing=entry.requires.filter(key=>!s.learned.includes(key));
-    if (missing.length) lock='Eerst '+missing.map(key=>studies[key].name).join(' en ');
+    if (missing.length) lock=(copy.log.eerst+' ')+missing.map(key=>studies[key].name).join(' en ');
   }
   if (!learn && !s.learned.includes(b.study)) lock=studies[b.study].name;
-  if (!learn && id===15 && !s.level[11]) lock='Eerst een kapel';
-  if (!learn && id===17 && !s.level[15]) lock='Eerst een kerk';
+  if (!learn && b.requiresBuilding!=null && !s.level[b.requiresBuilding])
+    lock=(copy.log.eerst+' ')+buildings[b.requiresBuilding].name;
+  if (!learn && entry.requiresStudy!=null && !s.learned.includes(entry.requiresStudy))
+    lock=studies[entry.requiresStudy].name+' vereist';
   if (!learn && ((id===11 && s.level[15]) || (id===15 && s.level[17]))) lock='Vervangen';
   if (s.hp) {
-    const min=learn?frontier.research[id-16]:frontier.construction[id-18]?.[s.level[id]];
-    if ((!learn||!s.academy)&&min>turnNumber(s)) lock='Vanaf beurt '+min;
-    if (!learn&&id===10&&s.level[10]===3&&!s.learned.includes(14)) lock='Leenstelsel vereist';
-    if (!learn&&s.hp[id]<4) lock=s.hp[id]?'Eerst herstellen':'Eerst herbouwen';
+    const min=learn?frontier.research[id-16]:entry.fromTurn;
+    if ((!learn||!s.academy)&&min>turnNumber(s)) lock=(copy.log.vanafBeurt+' ')+min;
+    if (!learn&&s.hp[id]<4) lock=s.hp[id]?copy.log.eerstHerstellen:copy.log.eerstHerbouwen;
   }
-  if(learn&&s.academy?.active)lock=s.academy.active.id===id?'In onderzoek':'Er loopt al onderzoek';
+  if(!learn && s.construction?.[id] && health(s,id)===1)lock=(copy.log.inAanbouwNog+' ')+s.construction[id].left+' beurt(en)';
+  if(learn&&s.academy?.active)lock=s.academy.active.id===id?copy.log.inOnderzoek:copy.log.erLooptAlOnderzoek;
   const cost={};
   for (const [key,base] of Object.entries(entry.cost)) {
     let n=base;
@@ -1045,19 +929,29 @@ function invest(w,s,kind,id,free=false) {
   if (!q || q.lock || (!free && !q.ready)) return false;
   const before=s.stock.slice();
   if (!free) for (const [key,n] of Object.entries(q.cost)) s.stock[key]-=n;
+  if(kind==='build'&&s.academy){
+    const target=s.level[id]+1;
+    const left=buildings[id].levels[target-1].duration;
+    if(left){
+      s.construction??={};
+      s.construction[id]={left,target};
+      record(s,(copy.log.bouwGestart+' ')+q.label,before);
+      return true;
+    }
+  }
   if(kind==='learn'&&s.academy){
     s.academy.active={id,left:curriculum.duration[id],duration:curriculum.duration[id]};
-    record(s,'Onderzoek gestart · '+q.label,before);
+    record(s,(copy.log.onderzoekGestart+' ')+q.label,before);
     return true;
   }
   if (kind==='learn') s.learned.push(id);
   else s.level[id]++;
-  record(s,(free?'Geschonken · ':kind==='learn'?'Onderzocht · ':'Gebouwd · ')+q.label,before);
+  record(s,(free?(copy.log.geschonken+' '):kind==='learn'?(copy.log.onderzocht+' '):(copy.log.gebouwd+' '))+q.label,before);
   return true;
 }
 
 function price(w,s,i) {
-  let rate=[9,12].includes(i)?1:[10,11].includes(i)?2.5:0.1;
+  let rate=balanceConfig.tradePrices[i];
   if (hasMod(w,7)) {
     const high=(w.seed+Math.floor(s.turn/10)*7)%13;
     if (i===high) rate*=2.5;
@@ -1066,14 +960,14 @@ function price(w,s,i) {
   return rate*(1+value(s,10)/100)*(s.seal===3?1.2:1)*tax(w)*(eventAt(w,s.turn+1)===1?1.2:1);
 }
 
-// Exchange through the trading post. Deduct 20% and round down to whole goods.
+// Exchange through the trading post. Round down after deducting the configured fee.
 function exchangeYield(w,s,give,want,amount) {
   if (give===want || !Number.isInteger(amount) || amount<1 || amount>100000) return 0;
-  return Math.floor(amount*price(w,s,give)*0.8/price(w,s,want)+1e-8);
+  return Math.floor(amount*price(w,s,give)*(1-balanceConfig.tradeFeePercent/100)/price(w,s,want)+1e-8);
 }
 
 function demand(w,s) {
-  return Math.ceil(population(s)/5*(hasMod(w,4)?2:1)*(s.seal===4?0.8:1));
+  return Math.ceil(population(s)/balanceConfig.peoplePerFood*(hasMod(w,4)?2:1)*(s.seal===4?0.8:1));
 }
 
 function eat(w,s) {
@@ -1086,12 +980,12 @@ function eat(w,s) {
   s.hungry=grain+meat<food-1e-8;
   if (s.hungry) return;
   const capacity=[Math.max(4,value(s,3)),value(s,5),value(s,14),value(s,14)];
-  s.growth=Math.min(5,s.growth+(mixed?1.25:1));
-  if (s.growth>=5) {
+  s.growth=Math.min(balanceConfig.growthPoints,s.growth+(mixed?balanceConfig.mixedGrowth:1));
+  if (s.growth>=balanceConfig.growthPoints) {
     const available=capacity.findIndex((limit,i)=>health(s,[3,5,14,14][i])===1&&s.people[i]<limit);
     if (available!==-1) {
       s.people[available]++;
-      s.growth-=5;
+      s.growth-=balanceConfig.growthPoints;
     }
   }
 }
@@ -1109,7 +1003,7 @@ function harvest(w,s,auto) {
   const event=eventAt(w,number);
   const a=s.stock;
   const factor=(1+s.favor/1000)*(auto?(hasMod(w,6)?0.55:0.8):1)
-    *(s.hungry?0.85:1)*(hasMod(w,2)?1.25:1)*(s.blessing?1.1:1);
+    *(s.hungry?balanceConfig.hungryProduction:1)*(hasMod(w,2)?1.25:1)*(s.blessing?balanceConfig.blessingProduction:1);
   if (s.blessing) s.blessing--;
   const soil=(event===0?1.25:event===3?1.15:1)*(hasMod(w,4)?0.8:1);
   const wet=event===3?0.8:1;
@@ -1124,10 +1018,14 @@ function harvest(w,s,auto) {
   processBatch(a,9,value(s,8)*factor*delta,[[8,1],[0,0.5]]);
   processBatch(a,11,value(s,12)*factor,[[6,1],[7,0.5]]);
   processBatch(a,12,value(s,13)*factor,[[5,1]]);
+  // Additional producers use the same production and damage factors.
+  for(const b of buildings.slice(20)){
+    if (s.level[b.id]) a[b.produces]+=value(s,b.id)*factor;
+  }
   if (s.seal===2) a[14]+=0.5;
   if (s.level[11]||s.level[15]||s.level[17]) {
     const church=s.level[17]?17:s.level[15]?15:11;
-    const mult=church===17?[0,2.5,3.2][s.level[17]]:church===15?[0,1.5,1.8][s.level[15]]:1;
+    const mult=buildings[church].levels[s.level[church]-1].multiplier??1;
     a[14]+=(value(s,church)+(s.people[2]+s.people[3])*0.5*health(s,church))*mult;
   }
   if (s.level[16]) {
@@ -1142,11 +1040,11 @@ function harvest(w,s,auto) {
       if (s.people[id]>=goal) return false;
       if (due>number||s.hungry||health(s,[3,5,14,14][id])<1||s.people[id]>=capacity[id]) return true;
       s.people[id]++;
-      record(s,'Een nieuwe inwoner heeft zich gevestigd.');
+      record(s,copy.log.eenNieuweInwonerHeeftZichGevestigd);
       return false;
     });
   }
-  record(s,'Beurtopbrengst'+(s.hungry?' · Voedseltekort':''),before);
+  record(s,copy.log.beurtopbrengst+(s.hungry?' · Voedseltekort':''),before);
   if (hasMod(w,8) && number%20===0) s.coupons++;
 }
 
@@ -1157,6 +1055,18 @@ function prestige(w,s,amount) {
 }
 
 
+function progressConstruction(s){
+  if(!s.construction)return;
+  for(const [id,job] of Object.entries(s.construction)){
+    // A damaged site must first be restored to its former level.
+    if(health(s,id)<1 || --job.left>0)continue;
+    s.level[id]=job.target;
+    delete s.construction[id];
+    record(s,(copy.log.gebouwd+' ')+buildings[id].levels[job.target-1].label);
+  }
+  if(!Object.keys(s.construction).length)delete s.construction;
+}
+
 function progressResearch(s){
   const task=s.academy?.active;
   if(!task||--task.left>0)return;
@@ -1164,8 +1074,8 @@ function progressResearch(s){
   s.academy.last=task.id;
   s.academy.active=null;
   const before=s.stock.slice();
-  if(task.id===curriculum.finale)s.stock[14]+=curriculum.finalFaith;
-  record(s,'Onderzocht · '+studies[task.id].name,before);
+  for(const [key,n] of Object.entries(studies[task.id].reward||{}))s.stock[key]+=n;
+  record(s,(copy.log.onderzocht+' ')+studies[task.id].name,before);
 }
 
 
@@ -1173,11 +1083,11 @@ function progressResearch(s){
 
 // Each milestone can be earned once per village, even across device changes.
 const milestones = [
-  { key:'artist', title:'Een kunstenaar bezoekt het dorp', need:'De eerste burger', ready:s=>s.people[1]>0 },
-  { key:'hunt', title:'Een edele leidt de jacht', need:'Jachthut II en 10 inwoners', ready:s=>s.level[4]>=2 && population(s)>=10 },
-  { key:'monk', title:'De eerste monnik komt hier wonen', need:'De eerste monnik', ready:s=>s.people[2]>0 },
-  { key:'lord', title:'De heer neemt zijn intrek', need:'Landhuis I', ready:s=>s.level[16]>0 },
-  { key:'cardinal', title:'Een kardinaal bezoekt de kerk', need:'Kerk en een monnik', ready:s=>s.level[15]>0 && s.people[2]>0 }
+  { key:'artist', title:copy.events.eenKunstenaarBezoektHetDorp, need:copy.events.deEersteBurger, ready:s=>s.people[1]>0 },
+  { key:'hunt', title:copy.events.eenEdeleLeidtDeJacht, need:copy.events.jachthutIiEn10Inwoners, ready:s=>s.level[4]>=2 && population(s)>=10 },
+  { key:'monk', title:copy.events.deEersteMonnikKomtHierWonen, need:copy.events.deEersteMonnik, ready:s=>s.people[2]>0 },
+  { key:'lord', title:copy.events.deHeerNeemtZijnIntrek, need:copy.events.landhuisI, ready:s=>s.level[16]>0 },
+  { key:'cardinal', title:copy.events.eenKardinaalBezoektDeKerk, need:copy.events.kerkEnEenMonnik, ready:s=>s.level[15]>0 && s.people[2]>0 }
 ];
 
 function pendingMoments(s) {
@@ -1214,15 +1124,15 @@ function grant(w,s,source,rng) {
   const before=s.stock.slice();
   s.stock[15]+=1;
   if (s.stock[15]>=50) w.sprint=true;
-  record(s,'Voorwerp #'+id+' geplaatst in Dorp · +1 aanzien.',before);
+  record(s,copy.events.voorwerp+id+' geplaatst in Dorp · +1 aanzien.',before);
   return id;
 }
 
 function unveil(w,s,rng) {
   const event=pendingMoments(s)[0];
-  if (!event) throw Error('Wacht op een bijzonder moment in je dorp.');
+  if (!event) throw Error(copy.ui.wachtOpEenBijzonderMomentIn);
   const id=grant(w,s,event.key,rng);
-  if (!id) throw Error('Je verzameling is compleet.');
+  if (!id) throw Error(copy.events.jeVerzamelingIsCompleet);
   s.moments[event.key]=id;
 }
 
@@ -1241,14 +1151,14 @@ function notice(s,title,body,before) {
 function repairQuote(s,id,item=false) {
   if (item) {
     const d=s.displays.find(x=>x.id===id);
-    return d&&d.hp<4?{cost:{0:4,1:2},name:'Voorwerp #'+id,d}:null;
+    return d&&d.hp<4?{cost:{0:4,1:2},name:copy.events.voorwerp+id,d}:null;
   }
   if (!Number.isInteger(id)||!s.hp||!(s.hp[id]<4)) return null;
   const ruined=s.hp[id]===0;
   const n=ruined?s.ruins[id]:s.level[id];
   const entry=buildings[id].levels[n-1];
   const base=Object.keys(entry.cost).length?entry.cost:{0:20,1:12};
-  const ratio=ruined?([0,1,2,4,6,7,8,12,13].includes(id)?105:130):25;
+  const ratio=ruined?([0,1,2,4,6,7,8,12,13].includes(id)?balanceConfig.rebuildProductionPercent:balanceConfig.rebuildPercent):balanceConfig.repairPercent;
   const cost=Object.fromEntries(Object.entries(base).map(([k,v])=>[k,Math.ceil(v*ratio/100)]));
   return {cost,ruined,n,name:entry.label};
 }
@@ -1269,15 +1179,15 @@ function restore(s,id,q) {
 
 function repair(s,id,item) {
   const q=repairQuote(s,id,item);
-  if (!q||!canPay(s,q.cost)) throw Error('Herstel niet beschikbaar of onvoldoende voorraad.');
+  if (!q||!canPay(s,q.cost)) throw Error(copy.log.herstelNietBeschikbaarOfOnvoldoendeVoorraad);
   restore(s,id,q);
 }
 
 function maintenance(s) {
   s.traded=0;
   if (!s.upkeep||!s.level[19]) return;
-  let points=Math.floor(s.level[19]*health(s,19));
-  const order=[2,4,0,1,19,7,8,6,12,13,10,9,18,16,3,5,14,11,15,17];
+  let points=Math.floor(value(s,19));
+  const order=[2,4,0,1,19,7,8,6,12,13,10,9,18,16,3,5,14,11,15,17,...buildings.slice(20).map(b=>b.id)];
   const unmet=[];
   const attempt=(id,item=false)=>{
     if (!item && (s.hit[id]??-2)>=turnNumber(s)-1) return;
@@ -1296,7 +1206,7 @@ function maintenance(s) {
   };
   order.forEach(id=>attempt(id));
   s.displays.forEach(d=>attempt(d.id,true));
-  if (unmet.length) notice(s,'Herstel uitgesteld',unmet.join(' · ')+'. Nieuwe poging bij de volgende beurt.');
+  if (unmet.length) notice(s,copy.log.herstelUitgesteld,unmet.join(' · ')+'. Nieuwe poging bij de volgende beurt.');
 }
 
 function damage(s,id,steps) {
@@ -1315,39 +1225,40 @@ function damage(s,id,steps) {
 
 const pickOne=(list,rng)=>list[Math.floor(rng()*list.length)];
 const acting=p=>!p.s.pace?.removed;
-const raidPeriod=s=>s.pace?.period??Math.floor(s.turn/frontier.turns);
+const raidPeriod=s=>s.pace?.period??Math.floor(s.turn/timing(s).turnsPerWindow);
 const unresolved=s=>s.raids?.find(o=>o.active);
 const occupied=s=>!!unresolved(s);
-const hirePrice=(s,k)=>Math.ceil(frontier.fees[k]*(turnNumber(s)<152?1.5:1)*(2-health(s,18)));
+const hirePrice=(s,k)=>Math.ceil(frontier.fees[k]*(turnNumber(s)<raidsConfig.earlyUntil?raidsConfig.earlyPrice:1)*(2-health(s,18)));
 function tribute(s) {
-  const wood=Math.ceil(frontier.buying[age(s.turn+1)]*(2-health(s,18)));
+  const wood=Math.ceil(frontier.buying[age(s.turn+1,s)]*(2-health(s,18)));
   return {0:wood,1:Math.ceil(wood/2)};
 }
 
 // A slot is reserved at dispatch. Failed or bought-off arrivals count too.
-function freeGang(w,s,period,rng) {
+function freeGang(w,s,period,rng,role='canHire') {
   const active=w.players.filter(acting);
   const ceiling=Math.ceil(active.length/frontier.gangs.length);
-  const choices=[0,1,2].filter(g=>period-s.visits[g]>=3&&
+  const choices=raidsConfig.groups.filter(group=>group[role]).map(group=>group.id)
+    .filter(g=>period-s.visits[g]>=raidsConfig.groups[g].cooldownWindows&&
     active.filter(p=>p.s.visits[g]===period).length<ceiling);
   return pickOne(choices,rng);
 }
 function hire(w,me,a,rng) {
   const s=w.players[me].s, target=w.players[a.id], k=a.kind;
   if (!Number.isInteger(k)||k<0||k>3||!Number.isInteger(a.id)||!target||!acting(target)||a.id===me)
-    throw Error('Ongeldig doel of opdracht.');
+    throw Error(copy.raids.ongeldigDoelOfOpdracht);
   const period=raidPeriod(s);
   if (!s.level[18]||s.level[18]<3||s.hired===period||!s.open)
-    throw Error('Inhuur is nu niet beschikbaar.');
+    throw Error(copy.raids.inhuurIsNuNietBeschikbaar);
   const cost=hirePrice(s,k);
-  if (a.cost!==cost||s.stock[13]<cost) throw Error('Controleer de prijs en je rijkdom.');
+  if (a.cost!==cost||s.stock[13]<cost) throw Error(copy.raids.controleerDePrijsEnJeRijkdom);
   const dest=target.s;
-  if (k===1&&!dest.displays.some(d=>!s.history.includes(d.id))) throw Error('Geen geschikt voorwerp.');
+  if (k===1&&!dest.displays.some(d=>!s.history.includes(d.id))) throw Error(copy.raids.geenGeschiktVoorwerp);
   const due=dest.turn+1+Number(dest.open||occupied(dest));
-  if(due>200)throw Error('Dit dorp heeft geen volgende beurt meer.');
-  const arrival=Math.floor((due-1)/frontier.turns);
+  if(due>timing(dest).turns)throw Error(copy.raids.ditDorpHeeftGeenVolgendeBeurt);
+  const arrival=Math.floor((due-1)/timing(dest).turnsPerWindow);
   const gang=freeGang(w,dest,arrival,rng);
-  if (gang===undefined) throw Error('Geen groep beschikbaar voor dit dorp.');
+  if (gang===undefined) throw Error(copy.raids.geenGroepBeschikbaarVoorDitDorp);
   const before=s.stock.slice();
   s.stock[13]-=cost;
   s.hired=period;
@@ -1365,7 +1276,7 @@ function cancelOrders(w,id) {
         const sender=w.players[o.from].s;
         const before=sender.stock.slice();
         sender.stock[13]+=o.cost;
-        notice(sender,'Opdracht vervallen','Doel vertrokken. Je inzet is teruggestort.',before);
+        notice(sender,copy.raids.opdrachtVervallen,copy.raids.doelVertrokkenJeInzetIsTeruggestort,before);
       }
       return false;
     });
@@ -1390,7 +1301,7 @@ function harm(s,rng,messages) {
       s.displays=s.displays.filter(x=>x!==d);
       s.finds=s.finds.filter(x=>x!==d.id);
     }
-    messages.push('Voorwerp #'+d.id+(d.hp?' beschadigd':' definitief verloren'));
+    messages.push(copy.events.voorwerp+d.id+(d.hp?' beschadigd':' definitief verloren'));
   }
 }
 
@@ -1400,7 +1311,7 @@ function casualty(s,rng,messages) {
   const goal=s.people[id]+s.replacements.filter(x=>x.id===id).length;
   s.people[id]--;
   s.replacements.push({id,goal,due:s.turn+3});
-  messages.push(['Boer','Burger','Monnik','Non'][id]+' omgekomen');
+  messages.push([copy.raids.boer,copy.raids.burger,copy.raids.monnik,copy.raids.non][id]+' omgekomen');
   return true;
 }
 
@@ -1408,7 +1319,7 @@ function executeJob(s,attacker,k,rng,msg) {
   if(attacker&&rng()>=frontier.chances[k])return false;
   if(k===0) {
     const pool=[0,1,2,3,4,8,10].filter(i=>s.stock[i]>=1);
-    let remaining=frontier.loot[age(s.turn+1)];
+    let remaining=frontier.loot[age(s.turn+1,s)];
     while(pool.length&&remaining){
       const i=pool.splice(Math.floor(rng()*pool.length),1)[0];
       const n=Math.min(remaining,Math.floor(s.stock[i]));
@@ -1418,7 +1329,7 @@ function executeJob(s,attacker,k,rng,msg) {
     }
     if(attacker&&!msg.length)return false;
     harm(s,rng,msg);
-    if(!attacker&&rng()<.006)casualty(s,rng,msg);
+    if(!attacker&&rng()<raidsConfig.casualtyChance)casualty(s,rng,msg);
     return true;
   }
   if(k===1){
@@ -1429,13 +1340,13 @@ function executeJob(s,attacker,k,rng,msg) {
     attacker.history.push(d.id);attacker.finds.push(d.id);
     const spots=Array.from({length:99},(_,i)=>i).filter(i=>!attacker.displays.some(x=>x.spot===i));
     attacker.displays.push({...d,source:'roof',turn:turnNumber(attacker),hit:-2,spot:pickOne(spots.slice(0,10),rng)});
-    msg.push('Voorwerp #'+d.id+' gestolen');
+    msg.push(copy.events.voorwerp+d.id+' gestolen');
     return true;
   }
   if(k===2){
-    const amount=Math.min(90,s.stock[13]);
+    const amount=Math.min(raidsConfig.ransom,s.stock[13]);
     s.stock[13]-=amount;attacker.stock[13]+=amount;
-    msg.push('Losgeld '+Number(amount.toFixed(2))+' rijkdom');
+    msg.push((copy.raids.losgeld+' ')+Number(amount.toFixed(2))+' rijkdom');
     return true;
   }
   return casualty(s,rng,msg);
@@ -1444,10 +1355,10 @@ function executeJob(s,attacker,k,rng,msg) {
 // The attacker ID never leaves the server in a defending player's queue.
 function settle(w,s,choice,rng){
   const o=unresolved(s);
-  if(!o||o.id!==choice.id)throw Error('Deze aanval is al afgehandeld.');
+  if(!o||o.id!==choice.id)throw Error(copy.raids.dezeAanvalIsAlAfgehandeld);
   const asker=o.from==null?null:w.players[o.from].s;
   const price=tribute(s),able=s.level[18]>=2&&canPay(s,price);
-  if(choice.pay===true&&!able)throw Error('Afkopen is niet mogelijk.');
+  if(choice.pay===true&&!able)throw Error(copy.raids.afkopenIsNietMogelijk);
   const before=s.stock.slice(), paidBy=asker?.stock.slice();
   const paid=able&&choice.pay!==false;
   const msg=[];
@@ -1457,10 +1368,10 @@ function settle(w,s,choice,rng){
   }
   const ok=!paid&&executeJob(s,asker,o.k,rng,msg);
   if(!ok&&!paid&&asker&&o.k>=2)asker.stock[15]-=1;
-  const outcome=paid?'Afgekocht':ok?'Inval geslaagd':'Inval mislukt';
+  const outcome=paid?copy.raids.afgekocht:ok?copy.raids.invalGeslaagd:copy.raids.invalMislukt;
   const label=frontier.gangs[o.gang]+' · '+frontier.jobs[o.k];
-  notice(s,outcome,label+(o.by?' · '+o.by:'')+' · '+(msg.join(', ')||'Geen buit.'),before);
-  if(asker)notice(asker,outcome,s.name+' · '+label+' · '+(ok?(o.k===0?'Helft ontvangen. ':'')+msg.join(', '):!paid&&o.k>=2?'−1 aanzien':'Geen beloning'),paidBy);
+  notice(s,outcome,label+(o.by?' · '+o.by:'')+' · '+(msg.join(', ')||copy.raids.geenBuit),before);
+  if(asker)notice(asker,outcome,s.name+' · '+label+' · '+(ok?(o.k===0?(copy.raids.helftOntvangen+' '):'')+msg.join(', '):!paid&&o.k>=2?'−1 aanzien':copy.raids.geenBeloning),paidBy);
   s.raids=s.raids.filter(x=>x!==o);
   if(asker?.stock[15]>=50)w.sprint=true;
 }
@@ -1468,14 +1379,15 @@ function settle(w,s,choice,rng){
 function arrivals(w,s,rng){
   const period=raidPeriod(s);
   const due=s.raids.filter(o=>o.due<=s.turn+1);
-  if(s.turn+1>=s.nextRaid&&s.nextRaid<=200){
-    const gang=due.length?undefined:freeGang(w,s,period,rng);
+  if(s.turn+1>=s.nextRaid&&s.nextRaid<=timing(s).turns){
+    const gang=due.length?undefined:freeGang(w,s,period,rng,'canRaid');
     if(gang!==undefined){
       s.visits[gang]=period;
       const o={id:'n-'+period,period,gang,k:0,from:null,due:s.nextRaid};
       s.raids.push(o);due.push(o);
     }
-    if(due.length)s.nextRaid+=5+Math.floor(rng()*3);
+    const [min,max]=raidsConfig.gap;
+    if(due.length)s.nextRaid+=min+Math.floor(rng()*(max-min+1));
   }
   if(due.length&&s.raidGuide==='waiting')s.raidGuide='pending';
   for(const o of due){
@@ -1491,27 +1403,27 @@ function arrivals(w,s,rng){
 
 
 
-function check(ok,message='Ongeldige keuze.') {
+function check(ok,message=copy.log.ongeldigeKeuze) {
   if (!ok) throw new Error(message);
 }
 
 const integer=(n,max)=>Number.isInteger(n) && n>=0 && n<max;
 const elapsed=(w,now)=>Math.max(0,Math.floor((now-w.start)/rules.interval));
 const available=(w,s,now)=>w.end?0:s.pace?
-  (s.pace.start===null || s.pace.removed ? 0 : Math.min(rules.turns-s.turn,windowSize(s)-s.pace.played)):Math.min(rules.bank,Math.min(rules.turns,elapsed(w,now)+1)-s.turn);
+  (s.pace.start===null || s.pace.removed ? 0 : Math.min(timing(s).turns-s.turn,windowSize(s)-s.pace.played)):Math.min(rules.bank,Math.min(timing(s).turns,elapsed(w,now)+1)-s.turn);
 const dayAt=(w,now)=>Math.floor(elapsed(w,now)/8);
 
 function createWorld(start,seed,mods=[],unlocked=0) {
   check(Array.isArray(mods) && mods.length<=3 && new Set(mods).size===mods.length);
-  check(mods.every(i=>integer(i-1,Math.min(10,unlocked))),'Deze wereldregel is nog vergrendeld.');
+  check(mods.every(i=>integer(i-1,Math.min(10,unlocked))),copy.log.dezeWereldregelIsNogVergrendeld);
   return {start,seed,mods,sprint:false,heritage:0,end:null,players:[],offers:[]};
 }
 
 function join(w,name,seal,now) {
-  check(!w.end && w.players.length<rules.maxPlayers && elapsed(w,now)<rules.turns,'Deze wereld is vol of afgelopen.');
+  check(!w.end && w.players.length<rules.maxPlayers && elapsed(w,now)<timing(w.players[0]?.s).turns,copy.log.dezeWereldIsVolOfAfgelopen);
   check(integer(seal,seals.length));
-  check(typeof name==='string' && /^[^<>\x00-\x1f]{1,24}$/u.test(name.trim()),'Kies een dorpsnaam van 1 tot 24 tekens.');
-  check(!w.players.some(p=>p.s.name.toLowerCase()===name.trim().toLowerCase()),'Deze naam bestaat al.');
+  check(typeof name==='string' && /^[^<>\x00-\x1f]{1,24}$/u.test(name.trim()),copy.log.kiesEenDorpsnaamVan1Tot);
+  check(!w.players.some(p=>p.s.name.toLowerCase()===name.trim().toLowerCase()),copy.log.dezeNaamBestaatAl);
   const s=village(w,name.trim(),seal,Math.max(0,elapsed(w,now)+1-rules.bank));
   const id=w.players.push({s,seq:0})-1;
   beginTurn(w,s,now);
@@ -1526,7 +1438,7 @@ function steward(w,s) {
     const q=quote(w,s,kind,id);
     if (!q?.ready || Object.values(q.cost).reduce((a,b)=>a+b,0)>125) continue;
     if (s.level[2] && s.level[4] && s.turn>35) break;
-    if (s.hp && (Object.keys(q.cost).some(k=>+k>2) || (q.cost[2] && s.stock[2]-q.cost[2]<2*Math.ceil(population(s)/5)))) continue;
+    if (s.hp && (Object.keys(q.cost).some(k=>+k>2) || (q.cost[2] && s.stock[2]-q.cost[2]<2*Math.ceil(population(s)/balanceConfig.peoplePerFood)))) continue;
     invest(w,s,kind,id);
     return;
   }
@@ -1536,19 +1448,20 @@ function finish(w) {
   if (w.end||w.batching) return;
   const active=w.players.map((p,id)=>({s:p.s,id})).filter(p=>!p.s.pace?.removed);
   if (!active.length) return;
+  const limits=timing(active[0].s);
   if (active[0].s.hp) {
     const top=Math.max(...active.map(p=>p.s.stock[15]));
-    if(top>=rules.goal||active.every(p=>p.s.turn>=rules.turns)){
+    if(top>=limits.goal||active.every(p=>p.s.turn>=limits.turns)){
       const leaders=active.filter(p=>Math.abs(p.s.stock[15]-top)<1e-8).map(p=>p.id);
-      w.end={winner:leaders[0],leaders,reason:top>=rules.goal?'100 aanzien':'1300 · hoogste aanzien'};
+      w.end={winner:leaders[0],leaders,reason:top>=limits.goal?limits.goal+' aanzien':limits.lastYear+' · hoogste aanzien'};
     }
     return;
   }
-  const winner=active.find(p=>p.s.stock[15]>=rules.goal)?.id??-1;
-  if (winner!==-1) w.end={winner,reason:'100 aanzien'};
-  else if (active.every(p=>p.s.turn>=rules.turns)) {
+  const winner=active.find(p=>p.s.stock[15]>=limits.goal)?.id??-1;
+  if (winner!==-1) w.end={winner,reason:limits.goal+' aanzien'};
+  else if (active.every(p=>p.s.turn>=limits.turns)) {
     const best=Math.max(...active.map(p=>p.s.stock[15]));
-    w.end={winner:active.find(p=>p.s.stock[15]===best).id,reason:'1300 · hoogste aanzien'};
+    w.end={winner:active.find(p=>p.s.stock[15]===best).id,reason:limits.lastYear+' · hoogste aanzien'};
   }
 }
 
@@ -1558,14 +1471,21 @@ function migrateTurns(w) {
   let changed=false;
   for (const {s} of w.players) {
     if (migrateFinds(s)) changed=true;
+    if(s.hp){
+      while(s.level.length<buildings.length){s.level.push(0);s.hp.push(4);changed=true}
+      while(s.visits.length<raidsConfig.groups.length){
+        s.visits.push(-raidsConfig.groups[s.visits.length].cooldownWindows);
+        changed=true;
+      }
+    }
     if(s.hp&&s.raidGuide===undefined){
       // Keep old bookings and a previously accepted deferral in their original slots.
       if(s.deferred){
         s.raids.push({...s.deferred,active:false,accepted:true});
         delete s.deferred;
       }
-      for(const order of s.raids)order.due??=order.period*frontier.turns+1;
-      s.raidGuide=occupied(s)?'pending':s.turn>=6?'seen':'waiting';
+      for(const order of s.raids)order.due??=order.period*windowSize(s)+1;
+      s.raidGuide=occupied(s)?'pending':s.turn>=raidsConfig.firstTurn?'seen':'waiting';
       s.arrived=s.open||occupied(s)?s.turn:-1;
       changed=true;
     }
@@ -1602,6 +1522,7 @@ function completeTurn(w,s,automatic) {
     markMoments(s);
     s.automatic++;
   }
+  progressConstruction(s);
   progressResearch(s);
   s.turn++;
   s.open=false;
@@ -1612,7 +1533,8 @@ function completeTurn(w,s,automatic) {
 // Replay expired turns in chronological order across villages, even after long absences.
 function catchUp(w,now) {
   const ticks=elapsed(w,now);
-  const target=ticks>=rules.turns?rules.turns:Math.max(0,ticks+1-rules.bank);
+  const total=timing(w.players[0]?.s).turns;
+  const target=ticks>=total?total:Math.max(0,ticks+1-rules.bank);
   let changed=false;
   for (let t=Math.min(...w.players.map(p=>p.s.turn));t<target && !w.end;t++) {
     for (const {s} of w.players) {
@@ -1634,15 +1556,15 @@ function countTrade(s){
 }
 function market(w,me,s,a) {
   const before=s.stock.slice();
-  check(tradeLeft(s)>0,'Geen transacties meer deze beurt.');
-  if(a.op!=='accept')check(a.amount<=tradeMax(s),'Deze partij is te groot.');
-  check(s.level[10],'Bouw eerst een handelspost.');
+  check(tradeLeft(s)>0,copy.log.geenTransactiesMeerDezeBeurt);
+  if(a.op!=='accept')check(a.amount<=tradeMax(s),copy.log.dezePartijIsTeGroot);
+  check(s.level[10],copy.log.bouwEerstEenHandelspost);
   if (a.op==='accept') {
     const ix=w.offers.findIndex(x=>x.from===a.from && x.id===a.id);
-    check(ix!==-1 && a.from!==me,'Dit aanbod is verlopen.');
+    check(ix!==-1 && a.from!==me,copy.log.ditAanbodIsVerlopen);
     const trade=w.offers[ix], other=w.players[trade.from].s;
-    check(other.level[10] && other.stock[trade.give]>=trade.amount && s.stock[trade.want]>=trade.ask,'Onvoldoende voorraad bij een van beide dorpen.');
-    check(!occupied(other)&&trade.amount<=tradeMax(other)&&trade.ask<=tradeMax(s),'Dit aanbod is tijdelijk gepauzeerd.');
+    check(other.level[10] && other.stock[trade.give]>=trade.amount && s.stock[trade.want]>=trade.ask,copy.log.onvoldoendeVoorraadBijEenVanBeide);
+    check(!occupied(other)&&trade.amount<=tradeMax(other)&&trade.ask<=tradeMax(s),copy.log.ditAanbodIsTijdelijkGepauzeerd);
     const theirStock=other.stock.slice();
     other.stock[trade.give]-=trade.amount;
     s.stock[trade.give]+=trade.amount;
@@ -1653,31 +1575,31 @@ function market(w,me,s,a) {
     if(bonus&&s.hp){s.bonusPairs[trade.from]=period;other.bonusPairs[me]=period}
     for (const town of [s,other]) {
       countTrade(town);
-      if(bonus){town.stock[13]+=5*tax(w);prestige(w,town,0.15)}
-      record(town,'Vriendenruil voltooid · '+trade.amount+' '+goods[trade.give]+' voor '+trade.ask+' '+goods[trade.want],town===s?before:theirStock);
+      if(bonus){town.stock[13]+=balanceConfig.tradeBonus*tax(w);prestige(w,town,balanceConfig.tradePrestige)}
+      record(town,(copy.log.vriendenruilVoltooid+' ')+trade.amount+' '+goods[trade.give]+' voor '+trade.ask+' '+goods[trade.want],town===s?before:theirStock);
     }
     w.offers.splice(ix,1);
     return;
   }
-  check(integer(a.give,13) && integer(a.amount-1,100000) && s.stock[a.give]>=a.amount,'Controleer je voorraad.');
+  check(integer(a.give,13) && integer(a.amount-1,100000) && s.stock[a.give]>=a.amount,copy.log.controleerJeVoorraad);
   if (a.op==='exchange') {
-    check(integer(a.want,13) && a.give!==a.want,'Kies twee verschillende grondstoffen.');
+    check(integer(a.want,13) && a.give!==a.want,copy.pages.kiesTweeVerschillendeGrondstoffen);
     const received=exchangeYield(w,s,a.give,a.want,a.amount);
-    check(received>0,'Bied meer aan voor minstens één stuk.');
-    check(a.expected===received,'De koers is gewijzigd. Ververs en controleer de ruil.');
+    check(received>0,copy.pages.biedMeerAanVoorMinstensEen);
+    check(a.expected===received,copy.log.deKoersIsGewijzigdVerversEn);
     s.stock[a.give]-=a.amount;
     s.stock[a.want]+=received;
-    record(s,'Geruild bij de handelspost · '+a.amount+' '+goods[a.give]+' voor '+received+' '+goods[a.want],before);
+    record(s,(copy.log.geruildBijDeHandelspost+' ')+a.amount+' '+goods[a.give]+' voor '+received+' '+goods[a.want],before);
   } else if (a.op==='sell') {
     s.stock[a.give]-=a.amount;
     s.stock[13]+=price(w,s,a.give)*a.amount;
     countTrade(s);
-    record(s,'Verkocht · '+a.amount+' '+goods[a.give],before);
+    record(s,(copy.log.verkocht+' ')+a.amount+' '+goods[a.give],before);
   } else {
     check(integer(a.want,13) && a.want!==a.give && integer(a.ask-1,100000));
     w.offers=w.offers.filter(o=>o.from!==me);
-    w.offers.push({from:me,id:s.hp?3000+s.turn*4+s.traded:1000+s.turn*rules.actions+s.used,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
-    record(s,'Ruil aangeboden op de vriendenmarkt.');
+    w.offers.push({from:me,id:s.hp?3000+s.turn*4+s.traded:1000+s.turn*timing(s).actions+s.used,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
+    record(s,copy.log.ruilAangebodenOpDeVriendenmarkt);
   }
 }
 
@@ -1686,7 +1608,7 @@ function play(w,me,a,now,rng=Math.random) {
   const player=w.players[me],s=player.s;
   const day=dayAt(w,now);
   if(a.op==='guide'&&s.raidGuide==='pending'){s.raidGuide='seen';return}
-  check(!w.end && s.turn<rules.turns,'Het tijdperk is afgelopen.');
+  check(!w.end && s.turn<timing(s).turns,copy.log.hetTijdperkIsAfgelopen);
   if (s.hp) {
     if (a.op==='answer') {
       check(typeof a.pay==='boolean');
@@ -1695,11 +1617,11 @@ function play(w,me,a,now,rng=Math.random) {
       finish(w);
       return;
     }
-    check(!occupied(s),'Handel eerst de openstaande invallen af.');
+    check(!occupied(s),copy.log.handelEerstDeOpenstaandeInvallenAf);
     if(a.op==='upkeep'){
       check(s.level[19]&&typeof a.enabled==='boolean');
       s.upkeep=a.enabled;
-      record(s,s.upkeep?'Automatisch herstel aan.':'Automatisch herstel uit.');
+      record(s,s.upkeep?copy.log.automatischHerstelAan:copy.log.automatischHerstelUit);
       return;
     }
     if(a.op==='hire'){hire(w,me,a,rng);return}
@@ -1710,21 +1632,21 @@ function play(w,me,a,now,rng=Math.random) {
     return;
   }
   if (['favor','gift','free'].includes(a.op)) {
-    const extra=a.op==='free' && s.coupons>0 && (age(turnNumber(s))<2 || s.days.free===day);
-    check(extra || s.days[a.op]!==day,'Deze beloning is al opgehaald.');
+    const extra=a.op==='free' && s.coupons>0 && (age(turnNumber(s),s)<2 || s.days.free===day);
+    check(extra || s.days[a.op]!==day,copy.log.dezeBeloningIsAlOpgehaald);
     if (a.op==='favor') {
-      check(s.favor<cap(w),'Maximale gunst bereikt.');
+      check(s.favor<cap(w),copy.log.maximaleGunstBereikt);
       s.favor=Math.min(cap(w),s.favor+(hasMod(w,3)?5:1));
-      record(s,'Koninklijke gunst · +'+s.favor/10+'% productie');
+      record(s,copy.log.koninklijkeGunst+s.favor/10+'% productie');
     } else if (a.op==='gift') {
       const key=[0,1,2,3,4][Math.floor(rng()*5)];
-      const n=15+Math.floor(rng()*16);
+      const n=balanceConfig.giftMin+Math.floor(rng()*(balanceConfig.giftMax-balanceConfig.giftMin+1));
       const before=s.stock.slice();
       s.stock[key]+=n;
-      record(s,'Geschenk · +'+n+' '+goods[key],before);
+      record(s,copy.log.geschenk+n+' '+goods[key],before);
     } else {
-      check((extra || age(turnNumber(s))>=2) && integer(a.id,s.level.length) && s.level[a.id]>0);
-      check(invest(w,s,'build',a.id,true),'Geen volgende bouwlaag.');
+      check((extra || age(turnNumber(s),s)>=2) && integer(a.id,s.level.length) && s.level[a.id]>0);
+      check(invest(w,s,'build',a.id,true),copy.log.geenVolgendeBouwlaag);
     }
     if (extra) s.coupons--;
     else s.days[a.op]=day;
@@ -1733,7 +1655,7 @@ function play(w,me,a,now,rng=Math.random) {
     finish(w);
     return;
   }
-  check(available(w,s,now)>0,'Geen beurten meer in dit tijdvak.');
+  check(available(w,s,now)>0,copy.log.geenBeurtenMeerInDitTijdvak);
   beginTurn(w,s,now);
   if (w.end) return;
   // Older clients call the end-turn operation "collect".
@@ -1747,29 +1669,29 @@ function play(w,me,a,now,rng=Math.random) {
   if(s.hp&&['exchange','sell','offer','accept'].includes(a.op)){
     market(w,me,s,a);s.traded++;finish(w);return;
   }
-  check(actionsLeft(s)>0,'Je acties zijn op. Kies Volgende beurt.');
+  check(actionsLeft(s)>0,copy.log.jeActiesZijnOpKiesVolgende);
   switch (a.op) {
     case 'repair': case 'restoreItem':
       check(s.hp&&Number.isInteger(a.id));
       repair(s,a.id,a.op==='restoreItem');
       break;
     case 'learn': case 'build':
-      check(integer(a.id,s.level.length) && invest(w,s,a.op,a.id),'Controleer kennis, tijdperk en kosten.');
+      check(integer(a.id,a.op==='learn'?studies.length:s.level.length) && invest(w,s,a.op,a.id),copy.log.controleerKennisTijdperkEnKosten);
       break;
     case 'visit': {
       check(integer(a.id,w.players.length) && a.id!==me);
       const host=w.players[a.id].s;
-      check(!host.pace?.removed && (host.level[15] || host.level[17]) && s.turn-s.lastVisit>=10,'Deze bedevaart is nog niet mogelijk.');
+      check(!host.pace?.removed && (host.level[15] || host.level[17]) && s.turn-s.lastVisit>=10,copy.log.dezeBedevaartIsNogNietMogelijk);
       const before=host.stock.slice();
       host.stock[14]+=2;
       prestige(w,host,0.2);
       s.lastVisit=s.turn;
-      record(host,'Een pelgrim uit '+s.name+' · +2 religie en +0,2 aanzien',before);
-      record(s,'Bedevaart naar '+host.name+' · +10% productie voor twee beurten');
+      record(host,(copy.log.eenPelgrimUit+' ')+s.name+' · +2 religie en +0,2 aanzien',before);
+      record(s,(copy.log.bedevaartNaar+' ')+host.name+' · +10% productie voor twee beurten');
       break;
     }
     case 'exchange': case 'sell': case 'offer': case 'accept': market(w,me,s,a); break;
-    default: throw new Error('Onbekende spelactie.');
+    default: throw new Error(copy.log.onbekendeSpelactie);
   }
   s.used++;
   markMoments(s);
@@ -1853,107 +1775,7 @@ function villageRadius(s,stage) {
   return 96+12*stage+Math.min(96,levels*2+Math.max(0,(s.pop||4)-4)*1.5);
 }
 
-const relics=[
-  "Witte Albino Hert",
-  "Tamme Bruine Beer met Halsband",
-  "Gouden Fazant",
-  "Zeldzame Witte Raaf",
-  "Nestelende Ooievaars op een Wiel",
-  "Zwarte Zwaan in de Beek",
-  "Eekhoorn met een Gouden Eikel",
-  "Koppeltje Pauwen",
-  "Verdwaalde Kameel van een Koopman",
-  "Slapende Vos onder een Eik",
-  "Kudde Zwarte Schapen",
-  "Witte Valk op een Jachtstok",
-  "Das bij zijn Burcht",
-  "Uil met Grote Gele Ogen",
-  "Wilde Zwijnfamilie met Biggetjes",
-  "Egel met Appeltjes op zijn Rug",
-  "Otter aan de Rivieroever",
-  "Stevige Trekpaard-hengst",
-  "Kattenfamilie bij de Schuur",
-  "Zeldzame Witte Ezel",
-  "Vergulde Koninklijke Koets",
-  "Bonte Zigeunerwagen",
-  "Omgevallen Hooiwagen met Slapende Boer",
-  "Kar Vol Tonnen met Zeldzame Wijn",
-  "Gepantserde Schatkistwagen",
-  "Kleine Handkar met Verse Bloemen",
-  "Kar van een Rondreizende Alchemist",
-  "Koets met Zes Zwarte Paarden",
-  "Houten Kooiwagen met Exotische Vogel",
-  "Kar met een Reusachtige Kerkklok",
-  "Versierde Bruidskoets",
-  "Oude Versleten Kruiwagen met Mos",
-  "Slee voor in de Winter",
-  "Handkar van een Kaasboer",
-  "Kar met Marmeren Beeldhouwwerk",
-  "Reizende Theaterwagen (Poppenkast)",
-  "Koningsblauwe Zijde-banier met Gouden Leeuw",
-  "Purperen Vlag van de Keizer",
-  "Gescheurde Piratenvlag aan Hoge Paal",
-  "Witte Vredesvlag met Olijftak",
-  "Banier van de Gouden Kelk",
-  "Vlag met Twee Gekruiste Sleutels",
-  "Zilveren Maan-banier",
-  "Rode Draak-standaard",
-  "Vlag van de Brouwersgilde",
-  "Groene Woudlopers-banier",
-  "Zwart-Wit Geblokte Toernooivlag",
-  "Vlag met een Gouden Korenaar",
-  "Zonnewiel-vaandel",
-  "Banier met een Witte Eenhoorn",
-  "Vlag van de Zeevaarders",
-  "Oude Verweerde Strijdvlag",
-  "Oude Keltische Menhir (Staande Steen)",
-  "Marmeren Standbeeld van de Stichter",
-  "Stenen Zonnewijzer op een Sokkel",
-  "Overwoekerde Romeinse Zuil",
-  "Bronzen Standbeeld van een Ridder",
-  "Wensput met Gouden Munten",
-  "Houten Wegwijzer naar Verre Steden",
-  "Klein Stenen Bruggetje met Klimop",
-  "Oude Schandpaal op het Dorpsplein",
-  "Stenen Leeuw bij de Dorpsingang",
-  "Eeuwenoude Dikke Knoestige Eik",
-  "Kring van Paddenstoelen (Heksenkring)",
-  "Klein Kapelletje met Brandende Kaarsjes",
-  "Stenen Obelisk met Onbekende Tekens",
-  "Standbeeld van een Biddende Monnik",
-  "Zeldzame Rozenstruik in Volle Bloei",
-  "Oude Verlaten Wachttoren-ruïne",
-  "Bronzen Fontein met Vissen",
-  "Gedenksteen voor de Eerste Oogst",
-  "Houten Galg (Puut ter Afweer)",
-  "Kleine Bijenkorf-tuin met Bloemen",
-  "Standbeeld van een Gouden Kalf",
-  "Stenen Doopvont in de Openlucht",
-  "Koperen Weerhaan op een Hoge Paal",
-  "Het Verloren Gedicht van de Eerste Koning",
-  "Perkamentrol met Oorspronkelijk Dorpshandvest",
-  "Kaart van een Onbekend Eiland",
-  "Liefdesbrief van een Ridder aan een Non",
-  "Recept voor de Perfecte Middeleeuwse Mede",
-  "Profetie van de Drie Zonnen",
-  "Lied van de Vrolijke Steenhouwer",
-  "Dagboekfragment van Verdwaalde Pelgrim",
-  "Zegelring van de Aartsbisschop",
-  "Gouden Veer van de Kroniekschrijver",
-  "Boekrol met Sterrenbeelden (Tweelingen)",
-  "Oude Belastinglijst op Kleitablet",
-  "Fabel van de Vos en de Raaf",
-  "Tekening van een Vliegende Machine",
-  "Lijst met Alle Namen van de Eerste Dorpelingen",
-  "Gebed voor een Goede Oogst (in Gouddraad)",
-  "Geheime Code van het Metselaarsgilde",
-  "Spotdicht op de Buurman",
-  "Zilveren Astrolabium",
-  "Fragment van een Oude Kroniek",
-  "De Ballade van de Bronzen Klok",
-  "Perkament met Vreemde Alchemistische Formule",
-  "Het Gouden Boek van de Eeuwige Vriendschap"
-];
+const relics=copy.collection;
 
 // Create one 2× terrain texture for both views. Keep map coordinates independent
 // of image resolution so existing villages and travel distances stay fixed.
@@ -2039,7 +1861,7 @@ function art(i,cls=''){return `<span class="art ${cls}" style="background-positi
 const fmt=x=>Number(x.toFixed(2)).toLocaleString('nl-NL');
 const sign=x=>x>0?'+'+fmt(x):fmt(x);
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-function btn(action,label,cls='primary',disable=false,title=''){return `<button type="button" class="${cls}" data-do="${action}" ${disable?'disabled':''} ${title?`title="${title}" aria-label="${title}"`:''}>${label}</button>`}
+function btn(action,label,cls='primary',disable=false,title=''){return `<button type="button" class="${cls}" data-do="${action}" ${disable?'disabled':''} ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''}>${label}</button>`}
 const ib=(cmd,g,title,cls='')=>btn(cmd,icon(g),cls,false,title);
 
 const colors=['#864e29','#99552b','#426b47','#526279','#996725'];
@@ -2073,7 +1895,7 @@ const pictos=[
 'M2 14V8M6 12V4M14 12V4M18 14V8M4 4H16M6 17V14M14 17V14'
 ];
 const cat=i=>i<5?0:i<10?1:i<15?2:i<19?3:4;
-function glyph(i){return `<svg class="glyph" viewBox="0 0 20 20" fill="none" stroke="${colors[cat(i)]}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${pictos[i]}"/></svg>`}
+function glyph(i){return `<svg class="glyph" viewBox="0 0 20 20" fill="none" stroke="${colors[cat(i)]}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${pictos[i]||pictos[0]}"/></svg>`}
 pictos.push('M2 9H18L15 16H5ZM5 6L10 3L15 6','M4 17V9L8 4H12L16 9V17ZM8 17V13L10 10L12 13V17','M3 16H17M6 16V7H14V16M4 7V4H16V7Z','M2 14L8 5L12 11L15 8L19 14ZM3 17H17','M3 8L5 3H15L17 8ZM5 9V17H15V9M5 13H15','M3 7L10 2L17 7ZM5 7V17H15V7M5 12H15M10 7V10');
 function tile(row,col){return `<span class="town" style="background-position:${col*20}% ${row*25}%" aria-hidden="true"></span>`}
 function town(n,id=me){return tile(id%3,n)}
@@ -2085,8 +1907,8 @@ function where(x,y){return 'left:'+x*scale+'px;top:'+y*scale+'px'}
 // Fixed offsets per slot and building type keep existing buildings in place.
 function district(id){
  const rng=stream(164+id*9581),plots=[];
- for(let i=0;i<20;i++){
-  const angle=((i*7+id*3)%20+rng()*.23)*2*Math.PI/20,r=60+rng()*10;
+ for(let i=0;i<buildings.length;i++){
+  const angle=((i*7+id*3)%20+rng()*.23)*2*Math.PI/20,r=(i<20?60:43)+rng()*10;
   plots.push([Math.cos(angle)*r,Math.sin(angle)*r])
  }
  return plots
@@ -2105,7 +1927,7 @@ function mapDraw(){
   const r=villageRadius(s,n);
   const limit=territory(s.id,all);
   regions.push(boundary(s.id,x,y,r,limit,world.seed,scale));
-  const title=esc(s.name)+' · '+stages[n]+(s.pop?' · '+s.pop+' bewoners':'');
+  const title=esc(s.name)+' · '+esc(stages[n])+(s.pop?' · '+s.pop+' bewoners':'');
   pins+=`<button class="pin ${mine?'mine':'neighbour'}" data-do="${mine?'village':solo?'buildings':'friends'}" style="${where(x,y)};--size:${Math.max(scale<.155?14:20,32*scale)}px" title="${title}" aria-label="${title}">${town(n,s.id)}<span class="label"><strong>${esc(s.name)}</strong></span></button>`;
   if(scale>=.72){
    let plots=district(s.id);
@@ -2116,7 +1938,7 @@ function mapDraw(){
     const reach=limit(a/radius,b/radius,r)*.67;
     a*=reach/radius;
     b*=reach/radius;
-    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'buildings':'friends'}" title="${v?benefit(i,v):buildings[i].name+' · puin'}" style="${where(x+a,y+b)};--size:${20*scale}px">${v?buildingArt(i):rubbleArt()}${battery(s.hp?.[i])}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
+    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'buildings':'friends'}" title="${esc(v?benefit(i,v):buildings[i].name+' · puin')}" style="${where(x+a,y+b)};--size:${20*scale}px">${v?buildingArt(i):rubbleArt()}${battery(s.hp?.[i])}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
    })
   }
   if(scale>=.72)[[-94,-22],[96,12],[39,-86],[-47,82]].forEach(([a,b],i)=>{
@@ -2125,7 +1947,7 @@ function mapDraw(){
     const reach=limit(a/length,b/length,r)*.82;
     a*=reach/length;
     b*=reach/length;
-    pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="${mine?'detail:'+id:solo?'buildings':'friends'}" title="${benefit(id,s.level[id])}">${art(i+2)}</button>`
+    pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="${mine?'detail:'+id:solo?'buildings':'friends'}" title="${esc(benefit(id,s.level[id]))}">${art(i+2)}</button>`
   });
  }
  $('pins').classList.toggle('distant',scale<.46);
@@ -2185,7 +2007,7 @@ let solo=true, me=0, game, world, roster=[], session, credentials, auto, busy=fa
 const startingScale=.78;
 let scale=startingScale, dx=0, dy=0, pan=null, skipClick=false, preview=false;
 let profile={xp:0,items:[]}, auth, view='', sub=0, timer;
-const stages=['Hoeve','Gehucht','Dorp','Marktstad','Burcht','Kathedraalstad'];
+const stages=copy.world.stages;
 const phase=s=>s.level[17]?5:s.level[16]?4:s.level[10]?3:s.level[6]?2:s.level[2]?1:0;
 const nowLocal=()=>world.start+game.turn*rules.interval;
 const day=()=>solo?dayAt(world,nowLocal()):session.day;
@@ -2232,9 +2054,9 @@ async function remote(input) {
   const headers={'Content-Type':'application/json',apikey:ONLINE.key};
   const token=auth && (await auth.auth.getSession()).data.session?.access_token;
   if (token) headers.Authorization='Bearer '+token;
-  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{signal:AbortSignal.timeout(15000),method:'POST',headers,body:JSON.stringify(input)});
+  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{signal:AbortSignal.timeout(15000),method:'POST',headers,body:JSON.stringify({...input,configId:settings.configId})});
   const data=await response.json();
-  if (data.error || !response.ok) throw Error(data.error||'De server reageert niet.');
+  if (data.error || !response.ok) throw Error(data.error||copy.lobby.deServerReageertNiet);
   return data;
 }
 
@@ -2260,12 +2082,12 @@ async function enter(op) {
   let saved;
   try { saved=localStorage.getItem('wx:'+room) } catch {}
   const key=op==='resume'?($('recovery').value.trim().toLowerCase()||saved):makeKey();
-  if (!key) throw Error('Vul de privécode van dit dorp in.');
-  if (op==='join' && saved) throw Error('Hier staat al een dorp op dit apparaat. Kies Verder spelen.');
+  if (!key) throw Error(copy.lobby.vulDePrivecodeVanDitDorp);
+  if (op==='join' && saved) throw Error(copy.lobby.hierStaatAlEenDorpOp);
   const mods=[...document.querySelectorAll('[name=mod]:checked')].map(e=>Number(e.value));
   const next={room,key};
   const name=$('tribe').value.trim(),seal=Number($('seal').value);
-  if (op!=='resume' && !name) throw Error('Vul eerst je dorpsnaam in.');
+  if (op!=='resume' && !name) throw Error(copy.lobby.vulEerstJeDorpsnaamIn);
   let data;
   try { data=await remote({...next,version:4,op:op==='resume'?'sync':op,name,seal,mods}) }
   catch (error) {
@@ -2282,7 +2104,7 @@ async function account(op) {
       const tag=document.createElement('script');
       tag.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2';
       tag.onload=ok;
-      tag.onerror=()=>fail(Error('Aanmelden niet beschikbaar.'));
+      tag.onerror=()=>fail(Error(copy.lobby.aanmeldenNietBeschikbaar));
       document.head.appendChild(tag);
     });
     auth=window.supabase.createClient(ONLINE.url,ONLINE.key);
@@ -2295,7 +2117,7 @@ async function account(op) {
   const input={email:$('email').value.trim(),password:$('password').value};
   const {data,error}=await (op==='register'?auth.auth.signUp(input):auth.auth.signInWithPassword(input));
   if (error) throw error;
-  if (!data.session) return report('Bevestig je e-mailadres en meld je opnieuw aan.');
+  if (!data.session) return report(copy.lobby.bevestigJeEMailadresEnMeld);
   profile=await remote({op:'profile'});
   profile.active=true;
   if (!solo && session.linked) apply(await remote({...credentials,op:'sync'}));
@@ -2305,13 +2127,13 @@ async function account(op) {
 function suggest() {
   if(game.academy){
     // Establish the production chain before spending construction materials on prestige.
-    const order=[1,2,5,4,6,3,7,8,11,10,16,17,9,12,13,14,15,18];
+    const order=[1,2,5,4,6,3,7,8,11,10,16,17,9,12,13,14,15,...studies.slice(19).map(t=>t.id),18];
     if(!game.academy.active){
       const id=order.find(k=>quote(world,game,'learn',k)?.ready);
       if(id)return {op:'learn',id};
     }
     const plan=[[2,1],[4,1],[0,2],[1,2],[7,1],[6,1],[8,1],[7,2],[8,2],
-      [6,2],[9,1],[10,1],[13,1],[0,3],[12,1],[8,3],[7,3],[9,2],[3,2],[5,1],[4,2],[11,1],[14,1],[15,1],[16,1],[17,1]];
+      [6,2],[9,1],[10,1],[13,1],[0,3],[12,1],[8,3],[7,3],[9,2],[3,2],[5,1],[4,2],[11,1],[14,1],[15,1],[16,1],[17,1],...buildings.slice(20).map(b=>[b.id,1])];
     for(const [id,n] of plan){
       if(game.level[id]>=n)continue;
       if([15,16,17].includes(id)&&!game.learned.includes(15))continue;
@@ -2341,7 +2163,7 @@ function suggest() {
   for (const [id,target] of plan) {
     if (game.level[id]>=target || (id===15 && !game.level[16])) continue;
     const tech=buildings[id].study;
-    if (studies[tech].era>age(turnNumber(game)) && !game.learned.includes(tech)) continue;
+    if (studies[tech].era>age(turnNumber(game),game) && !game.learned.includes(tech)) continue;
     const learn=!game.learned.includes(tech);
     const act={op:learn?'learn':'build',id:learn?tech:id};
     if (learn) {
@@ -2368,7 +2190,7 @@ function simulateDay() {
     play(world,0,{op:'gift'},nowLocal());
     if (game.favor<cap(world) && game.days.favor!==day()) play(world,0,{op:'favor'},nowLocal());
   }
-  if (age(turnNumber(game))>=2 && game.days.free!==day()) {
+  if (age(turnNumber(game),game)>=2 && game.days.free!==day()) {
     const id=(game.academy?[0,8,7,13,12,6,1,2,10,9,11,15,16,3]:[13,8,12,6,7,16,15,11,10,9,2,0,1,3]).find(i=>
       game.level[i] && quote(world,game,'build',i)?.lock==='');
     if (id!==undefined) play(world,0,{op:'free',id},nowLocal());
@@ -2423,8 +2245,8 @@ async function command(a) {
     apply(await remote({...credentials,...a,seq:session.seq,turn:old,period:game.pace.period}));
   }
   if(a.op==='guide')return;
-  if (a.op==='start') { closeView(); notify('Het spel is gestart.'); return }
-  if (['prepare','kick'].includes(a.op)) { show('friends',0,true); return report(a.op==='kick'?'Speler verwijderd.':'Dorp opgeslagen.') }
+  if (a.op==='start') { closeView(); notify(copy.lobby.hetSpelIsGestart); return }
+  if (['prepare','kick'].includes(a.op)) { show('friends',0,true); return report(a.op==='kick'?copy.lobby.spelerVerwijderd:copy.lobby.dorpOpgeslagen) }
   if (['repair','restoreItem','hire','answer'].includes(a.op)) closeView();
   if (ended() && a.op!=='sync') return show('friends');
   if (a.op==='unveil' && game.finds.length>previous) {
@@ -2434,7 +2256,7 @@ async function command(a) {
     return;
   }
   if (a.op==='next'||a.op==='pass') {
-    notify(game.open?'Beurt '+turnNumber(game)+' · Opbrengst automatisch ontvangen.':'Beurt afgerond. De volgende opbrengst komt automatisch.');
+    notify(game.open?(copy.lobby.beurt+' ')+turnNumber(game)+' · Opbrengst automatisch ontvangen.':copy.lobby.beurtAfgerondDeVolgendeOpbrengstKomt);
     return;
   }
   if (view && a.op!=='sync') show(view,sub,true);
@@ -2443,31 +2265,34 @@ async function command(a) {
 
 
 const titles={
-  restore:'Verder spelen',research:'Kennis',map:'Kaart',village:'Dorp',book:'Kennis',trade:'Handel',log:'Kroniek',
-  detail:'Gebouwen',friends:'Ranglijst',bonus:'Aan het hof',relics:'Verzamelingen',
-  online:'Online spelen',codes:'Wereld en herstel',settings:'Instellingen',account:'Kroniek en collectie',help:'Speluitleg'
+  restore:copy.ui.verderSpelen,research:copy.ui.kennis,map:copy.ui.kaart,village:copy.ui.dorp,book:copy.ui.kennis,trade:copy.ui.handel,log:copy.ui.kroniek,
+  detail:copy.ui.gebouwen,friends:copy.ui.ranglijst,bonus:copy.ui.aanHetHof,relics:copy.ui.verzamelingen,
+  online:copy.ui.onlineSpelen,codes:copy.ui.wereldEnHerstel,settings:copy.ui.instellingen,account:copy.ui.kroniekEnCollectie,help:copy.ui.speluitleg
 };
 const button=(k,label,disabled=false)=>btn(k,label,'secondary',disabled);
 const unavailable=()=>ended() || !balance() || !actionsLeft(game);
-const listCost=c=>Object.entries(c).map(([k,n])=>`<span class="${game.stock[k]<n?'bad':''}">${fmt(n)} ${goods[k]}</span>`).join(' · ')||'Gratis';
+const listCost=c=>Object.entries(c).map(([k,n])=>`<span class="${game.stock[k]<n?'bad':''}">${fmt(n)} ${goods[k]}</span>`).join(' · ')||copy.ui.gratis;
 const options=(names,selected=0)=>names.map((n,i)=>`<option value="${i}" ${i===selected?'selected':''}>${esc(n)}</option>`).join('');
 const choices=(labels,key)=>'<div class="tabs">'+labels.map((v,i)=>btn(key+':'+i,v,i===sub?'chosen':'')).join('')+'</div>';
 const thumb=id=>id?`<span class="relic" style="background-position:${(id-1)%10/9*100}% ${Math.floor((id-1)/10)/9*100}%" title="${esc(relics[id-1])}"></span>`:'';
-const namesPopulation=['Boeren','Burgers','Monniken','Nonnen','Sheriff'];
+const namesPopulation=copy.world.population;
 
-function benefit(i,n) {
+function benefitDescription(i,n){
   const b=buildings[i], entry=b.levels[n-1]||b.levels[0], v=entry.value;
-  const benefits=[
-    v+' hout',v+' steen',v[0]+' graan en '+v[1]+' gerst','ruimte voor '+v+' boeren',
-    v+' wild vlees','ruimte voor '+v+' burgers',v[0]+' erts, '+v[1]+' koper en '+v[2]+' tin',
-    v+' klei',v+' baksteen uit klei en hout',v+' wol/linnen','+'+v+'% verkoopprijs'+(game.hp?' en '+n+' transacties':''),
-    v+' religie en een pastoor',v+' brons uit koper en tin',v+' smeedijzer uit erts',
-    'ruimte voor '+v+' monniken en '+v+' nonnen',v+' religie × '+(n===2?'1,8':'1,5'),
-    n===2?'+20% aanzien':'de heer verzamelt aanzien',v+' religie × '+(n===2?'3,2':'2,5'),
-    ['','1 sheriff','Afkopen','Inhuren en opdrachtgever herkennen'][n],
-    n+' herstelpunt(en) per beurt'
-  ];
-  return buildingTitle(i,n)+' · '+benefits[i];
+  const text=copy.buildings;
+  const names=['wood','stone','fields','farms','hunting','housing','mine','clay',
+    'bricks','cloth','trade','chapel','bronze','iron','abbey','church','manor','church','sheriff','steward'];
+  if(i===18 && n>1)return n===2?copy.ui.afkopen:copy.ui.inhurenEnOpdrachtgeverHerkennen;
+  if(i===16 && (n>1||v!==1))return words(text.castle,{bonus:sign((v-1)*100)});
+  const values=Array.isArray(v)?{first:fmt(v[0]),second:fmt(v[1]),third:fmt(v[2]??0)}:{value:fmt(v)};
+  if(i===15||i===17)values.multiplier=fmt(entry.multiplier);
+  if(i>=20)values.resource=goods[b.produces].toLowerCase();
+  const result=words(text[names[i]??'production'],values);
+  return i===10&&game.hp ? result+' '+words(text.transactions,{level:n}) : result;
+}
+
+function benefit(i,n){
+  return buildingTitle(i,n)+' · '+benefitDescription(i,n);
 }
 
 function buildingTitle(id,n) {
@@ -2483,10 +2308,10 @@ function jump(action,label,hint=''){
 function studyLink(id){
   const t=studies[id];
   if(!id)return esc(t.name);
-  const description=id===18?'Koorzang levert eenmalig 1 religie op.':id===16?'Opent het gerechtshof en de sheriff. Vanaf niveau II kun je invallen afkopen en vanaf III rovers inhuren en hun opdrachtgever herkennen.':
-    id===17?'Opent het rentmeestershuis voor automatisch herstel.':'Opent '+unlocks(id)+'.';
+  const description=t.reward?unlocks(id):id===16?copy.ui.opentHetGerechtshofEnDeSheriff:
+    id===17?copy.ui.opentHetRentmeestershuisVoorAutomatischHerstel:(copy.ui.opent+' ')+unlocks(id)+'.';
   const q=quote(world,game,'learn',id);
-  return jump('study:'+id,t.name,description+'\\n'+(q?[shortage(q),q.lock].filter(Boolean).join(' · '):'Al ontdekt'));
+  return jump('study:'+id,t.name,description+'\n'+(q?[shortage(q),q.lock].filter(Boolean).join(' · '):copy.ui.alOntdekt));
 }
 function buildingLink(id,n=0){
   const level=n||game.ruins?.[id]||game.level[id]||1;
@@ -2496,15 +2321,20 @@ function requirements(id,n,links=false) {
   const b=buildings[id];
   const required=[(links?studyLink(b.study):studies[b.study].name)+(game.learned.includes(b.study)?' ✓':'')];
   if (n>1) required.push(b.name+' '+roman[n-1]);
-  if (id===10&&n===4)required.push(links?studyLink(14):'Leenstelsel');
-  if (id===15) required.push(links?buildingLink(11,1):'Kapel I');
-  if (id===17) required.push(links?buildingLink(15,1):'Kerk I');
+  const other=b.levels[n-1].requiresStudy;
+  if(other!=null)required.push(links?studyLink(other):studies[other].name);
+  if(b.requiresBuilding!=null)required.push(links?buildingLink(b.requiresBuilding,1):buildings[b.requiresBuilding].name+' I');
   return required.join(' · ');
 }
 
 function outputText(id,n) {
-  const description=k=>benefit(id,k).split(' · ')[1];
+  const description=k=>benefitDescription(id,k);
   return (n>1?description(n-1)+' → ':'')+description(n);
+}
+
+function buildTime(id,n){
+  const turns=buildings[id].levels[n-1].duration;
+  return game.academy&&turns?' · '+words(copy.buildings.duration,{turns}):'';
 }
 
 function buildCard(id,n,q,interactive=false) {
@@ -2512,40 +2342,40 @@ function buildCard(id,n,q,interactive=false) {
   const target={...game,level:game.level.slice()};
   target.level[id]=n-1;
   const cost=(q||quote(world,target,'build',id)).cost;
-  const action=!interactive?'':!q?'<strong>Hoogste niveau</strong>':
-    !game.learned.includes(b.study)?'Onderzoek '+studyLink(b.study)+' in de '+jump('book:'+b.study,'kennisboom')+'.':
-    q.lock?esc(q.lock):btn('build:'+id,n>1?'Verbeteren · 1 actie':'Bouwen · 1 actie','primary',!q.ready||unavailable());
+  const action=!interactive?'':!q?'<strong class="prose">'+esc(copy.ui.hoogsteNiveau)+'</strong>':
+    !game.learned.includes(b.study)?(copy.ui.onderzoek+' ')+studyLink(b.study)+' in de '+jump('book:'+b.study,'kennisboom')+'.':
+    q.lock?esc(q.lock):btn('build:'+id,n>1?copy.ui.verbeteren1Actie:copy.ui.bouwen1Actie,'primary',!q.ready||unavailable());
   return '<section class="buildCard"><h3>'+buildingArt(id)+buildingTitle(id,n)+'</h3>'+
-    '<p><b>Opbrengst</b>'+outputText(id,n)+'</p>'+
-    '<p><b>Bouwkosten</b>'+listCost(cost)+' · '+jump('stock','Voorraad')+'</p>'+
-    '<p><b>Vereisten</b>'+requirements(id,n,true)+'</p>'+action+'</section>';
+    '<p><b>'+copy.ui.opbrengst.replace(/ ·$/,'')+'</b>'+outputText(id,n)+'</p>'+
+    '<p><b>'+copy.ui.bouwkosten.replace(/ ·$/,'')+'</b>'+listCost(cost)+buildTime(id,n)+' · '+jump('stock',copy.ui.voorraad)+'</p>'+
+    '<p><b>'+copy.ui.vereisten.replace(/ ·$/,'')+'</b>'+requirements(id,n,true)+'</p>'+action+'</section>';
 }
 
 function detail(id) {
   const q=quote(world,game,'build',id);
   const repair=repairCard(id);
   if(game.hp?.[id]===0)return repair;
-  return repair+buildCard(id,game.level[id]+Number(!!q),q,true)+(id===19?button('estate','Herstel instellen'):id===18?button('sheriff','Gerechtshof openen'):'');
+  return repair+buildCard(id,game.level[id]+Number(!!q),q,true)+(id===19?button('estate',copy.ui.herstelInstellen):id===18?button('sheriff',copy.ui.gerechtshofOpenen):'');
 }
 
 function rewards(){
-  const blocked=occupied(game)||inLobby()||ended()||game.turn>=rules.turns;
+  const blocked=occupied(game)||inLobby()||ended()||game.turn>=timing(game).turns;
   const taken=k=>game.days[k]===day();
   const limit=cap(world),step=hasMod(world,3)?5:1;
   const action=(op,title,hint,why='')=>{
-    const help=[title,hint,why].filter(Boolean).join('\\n');
+    const help=[title,hint,why].filter(Boolean).join('\n');
     return '<span class="courtAction" '+tip(help)+(why||blocked?' tabindex="0"':'')+'>'+
       btn(op,title+(why?' · '+why:''),'secondary',blocked||!!why)+'</span>';
   };
-  const gifts=action('favor','Gunst vragen','+'+fmt(Math.min(step,limit-game.favor)/10)+'% productie. Nu +'+fmt(game.favor/10)+'%, maximaal +'+fmt(limit/10)+'%.',game.favor>=limit?'Maximum':taken('favor')?'Ontvangen':'')+
-    action('gift','Geschenk ophalen','Ontvang 15 tot 30 hout, steen, graan, gerst of wild vlees.',taken('gift')?'Ontvangen':'');
-  const free=game.coupons||(!taken('free')&&age(turnNumber(game))>=2);
+  const gifts=action('favor',copy.ui.gunstVragen,'+'+fmt(Math.min(step,limit-game.favor)/10)+'% productie. Nu +'+fmt(game.favor/10)+'%, maximaal +'+fmt(limit/10)+'%.',game.favor>=limit?copy.ui.maximum:taken('favor')?copy.ui.ontvangen:'')+
+    action('gift',copy.ui.geschenkOphalen,words(copy.help.gift,{min:balanceConfig.giftMin,max:balanceConfig.giftMax}),taken('gift')?copy.ui.ontvangen:'');
+  const free=game.coupons||(!taken('free')&&age(turnNumber(game),game)>=2);
   const upgrades=free?game.level.map((level,i)=>level&&quote(world,game,'build',i)?.lock===''?
-    action('free:'+i,'Verbeter '+compactNames[i]+' naar '+roman[level+1],outputText(i,level+1)+' · Gratis'):'').join(''):'';
-  const why=free?'Geen verbetering mogelijk':taken('free')?'Vandaag gebruikt':'Vanaf tijdperk III';
-  return '<p>Dagelijks · geen actie nodig</p>'+gifts+'<h3>Bouwmeester'+(game.coupons?' · '+game.coupons+' extra':'')+'</h3>'+
-    (upgrades||action('free','Gratis verbeteren','Verhoog één bestaand gebouw met één niveau.',why))+
-    '<p>'+jump('buildings','Gebouwen')+' · '+jump('relics','Verzamelingen')+'</p>';
+    action('free:'+i,(copy.ui.verbeter+' ')+compactNames[i]+' naar '+roman[level+1],outputText(i,level+1)+' · Gratis'):'').join(''):'';
+  const why=free?copy.ui.geenVerbeteringMogelijk:taken('free')?copy.ui.vandaagGebruikt:copy.ui.vanafTijdperkIii;
+  return '<p class="prose">'+esc(copy.ui.dagelijksGeenActieNodig)+'</p>'+gifts+'<h3>Bouwmeester'+(game.coupons?' · '+game.coupons+' extra':'')+'</h3>'+
+    (upgrades||action('free',copy.ui.gratisVerbeteren,copy.ui.verhoogEenBestaandGebouwMetEen,why))+
+    '<p>'+jump('buildings',copy.ui.gebouwen)+' · '+jump('relics',copy.ui.verzamelingen)+'</p>';
 }
 
 function neighbours(id) {
@@ -2569,18 +2399,18 @@ function collectibles() {
     }
     return `<span class="unknown" aria-label="Onbekend voorwerp ${id}">?</span>`;
   }).join('');
-  const canReveal=!inLobby() && pending.length>0 && !ended() && game.turn<rules.turns && (game.history||game.finds).length<relics.length&&!occupied(game);
+  const canReveal=!inLobby() && pending.length>0 && !ended() && game.turn<timing(game).turns && (game.history||game.finds).length<relics.length&&!occupied(game);
   const last=game.displays.at(-1);
   const progress=milestones.map(m=>`<li>${game.moments[m.key]===undefined?m.need:
     game.moments[m.key]===0?m.title+' · klaar':m.title+' · '+esc(relics[game.moments[m.key]-1])}</li>`).join('');
-  return `<div><b>${owned.size} van ${relics.length} gevonden</b>${btn('unveil','Onthul voorwerp'+(canReveal?' ('+pending.length+')':''),'primary',!canReveal)}</div>
-    <p>${canReveal?pending[0].title:ended()?'Spel afgelopen':pending.length||milestones.every(m=>game.moments[m.key])?'Alle bijzondere momenten zijn voorbij.':'Wacht op een bijzonder moment in je dorp.'}</p>
+  return `<div><b>${owned.size} van ${relics.length} gevonden</b>${btn('unveil',copy.ui.onthulVoorwerp+(canReveal?' ('+pending.length+')':''),'primary',!canReveal)}</div>
+    <p>${canReveal?pending[0].title:ended()?copy.ui.spelAfgelopen:pending.length||milestones.every(m=>game.moments[m.key])?copy.ui.alleBijzondereMomentenZijnVoorbij:copy.ui.wachtOpEenBijzonderMomentIn}</p>
     <div class="collection">${cells}</div>
     <details><summary>Bijzondere momenten · ${Object.keys(game.moments).length}/${milestones.length}</summary><ul>${progress}</ul></details>
-    <p>${game.hp?'Een intact voorwerp geeft 1 aanzien en 0,05 per beurt. Schade verlaagt beide. × betekent verloren of gestolen.':'Elk nieuw voorwerp geeft 1 aanzien.'} Grijze buren zijn nog niet gevonden.</p>
-    ${last?jump('village','Bekijk '+relics[last.id-1]+' in Dorp'):''}
-    <p>✓ In dit dorp · Extra vondstkans per gespeelde beurt of hofgeschenk · 1 op 999.999. ${game.hp?'Vondsten blijven in deze wereld.':solo?'Vondsten blijven in deze simulatie.':session.linked?'Dit dorp is gekoppeld.':'Koppel je account om je verzameling te bewaren.'}</p>
-    ${!solo&&!game.hp?button('account','Mijn collectie'):''}`;
+    <p>${game.hp?words(copy.help.collection,{income:fmt(frontier.itemIncome)}):copy.ui.elkNieuwVoorwerpGeeft1Aanzien} Grijze buren zijn nog niet gevonden.</p>
+    ${last?jump('village',(copy.ui.bekijk+' ')+relics[last.id-1]+' in Dorp'):''}
+    <p>✓ In dit dorp · Extra vondstkans per gespeelde beurt of hofgeschenk · 1 op 999.999. ${game.hp?copy.ui.vondstenBlijvenInDezeWereld:solo?copy.ui.vondstenBlijvenInDezeSimulatie:session.linked?copy.ui.ditDorpIsGekoppeld:copy.ui.koppelJeAccountOmJeVerzameling}</p>
+    ${!solo&&!game.hp?button('account',copy.ui.mijnCollectie):''}`;
 }
 
 // Reserved spaces between buildings. The server selects a free spot once.
@@ -2601,18 +2431,19 @@ const visibleStudies=()=>studies.slice(0,studyCount(game));
 const marketBlocked=()=>ended()||!game.open||!tradeLeft(game)||occupied(game);
 const canTrade=()=>game.level[10]>0;
 let page='village';
-const compactNames=['Houtkamp','Groeve','Akkers','Hoeve','Jachthut','Burgerhuis','Mijn','Kleiput','Bakoven','Weide','Handelspost','Kapel','Bronsoven','Wolfoven','Pastorie','Kerk','Landhuis','Kathedraal','Gerechtshof','Rentmeester'];
+const compactNames=buildings.map(b=>b.short||b.name);
 const tip=text=>`data-tip="${esc(text)}" aria-label="${esc(text)}"`;
 const shortage=q=>Object.entries(q.cost).map(([key,n])=>{
   const diff=n-game.stock[key];
   return n+' '+goods[key]+(diff>0?' (nog '+fmt(diff)+')':'');
-}).join(' · ')||'Gratis';
+}).join(' · ')||copy.ui.gratis;
 function reason(q) {
-  return [q.lock,ended()?'Spel afgelopen':!balance()?'Geen beurt beschikbaar':!actionsLeft(game)?'Geen acties meer':''].filter(Boolean).join(' · ');
+  return [q.lock,ended()?copy.ui.spelAfgelopen:!balance()?copy.ui.geenBeurtBeschikbaar:!actionsLeft(game)?copy.ui.geenActiesMeer:''].filter(Boolean).join(' · ');
 }
 
 // The atlas is shared by the map, the building palette and the close-up.
 function buildingArt(id) {
+  if(id>=20)return buildingArt(buildings[id].sprite??5);
   if(id===18)return tile(1,3);
   if(id===19)return tile(2,2);
   const sprite=[2,3,5,1,0,0,4,7,8,10,11,0,0,0,0,0,0,0][id];
@@ -2656,7 +2487,7 @@ function navigation() {
 // Use a disposable snapshot so consumption, workshops, events and bonuses
 // follow exactly the same order as the next manual turn.
 function netForecast() {
-  if (ended() || turnNumber(game)>=rules.turns) return game.stock.map(()=>0);
+  if (ended() || turnNumber(game)>=timing(game).turns) return game.stock.map(()=>0);
   const projected=structuredClone(game);
   projected.turn=turnNumber(game);
   projected.open=true;
@@ -2667,21 +2498,21 @@ function netForecast() {
 
 function stockHint(i,amount) {
   const change=amount.toLocaleString('nl-NL',{maximumFractionDigits:2,signDisplay:'always'});
-  return goods[i]+' · '+fmt(game.stock[i])+'\n'+change+' per beurt (netto)';
+  return words(copy.help.stock,{name:goods[i],amount:fmt(game.stock[i]),change});
 }
 
 function statusBar() {
   const forecast=netForecast();
   $('date').classList.toggle('onlineDate',!solo);
-  $('date').innerHTML=`<h1>${Math.floor(year(game.turn))} n.Chr.</h1>
-    <div>${inLobby()?'Voorbereiding':(solo?'Simulatie':'Online')+' · Beurt '+turnNumber(game)+'/200'}</div><small id="clock"></small>`;
+  $('date').innerHTML=`<h1>${Math.floor(year(game.turn,game))} n.Chr.</h1>
+    <div>${inLobby()?copy.ui.voorbereiding:(solo?copy.ui.simulatie:copy.ui.online)+' · Beurt '+turnNumber(game)+'/'+timing(game).turns}</div><small id="clock"></small>`;
   const resources=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
   $('stock').innerHTML=resources.filter(i=>game.stock[i]||[0,1,2,13,14,15].includes(i)).map(i=>{
     const signet=({0:art(2),1:art(3),2:art(5),13:art(6),15:art(8)})[i]||glyph([0,0,0,24,16,23,23,23,26,1,12,6,7,14,28,14][i]);
     return `<span tabindex="0" ${tip(stockHint(i,forecast[i]))}>${signet}<span><small>${goods[i]}</small><b>${fmt(game.stock[i])}</b></span></span>`;
   }).join('');
   $('stock').classList.toggle('many',$('stock').childElementCount>8);
-  $('people').innerHTML=`<button data-do="village" ${tip('Inwoners · '+demand(world,game)+' voedsel per beurt\n'+[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>namesPopulation[i]+' '+n).join(' · '))}>
+  $('people').innerHTML=`<button data-do="village" ${tip((copy.ui.inwoners+' ')+demand(world,game)+' voedsel per beurt\n'+[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>namesPopulation[i]+' '+n).join(' · '))}>
     ${icon('people',20)}<span><small>Inwoners</small><b>${game.pop}</b></span>
     <span class="classes">${[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>`<span>${namesPopulation[i]} <b>${n}</b></span>`).join('')}</span></button>`;
 }
@@ -2709,9 +2540,9 @@ function buildTile(b,id) {
   const ready=q?.ready&&!unavailable();
   const n=level+Number(!!q);
   const displayed=level||1;
-  const help=[(level&&q?'Verbeter naar ':'')+buildingTitle(id,n),'Opbrengst · '+outputText(id,n),
-    q?'Bouwkosten · '+shortage(q):'Hoogste niveau',
-    'Vereisten · '+requirements(id,n),q?reason(q):''].filter(Boolean).join('\n');
+  const help=[(level&&q?(copy.ui.verbeterNaar+' '):'')+buildingTitle(id,n),(copy.ui.opbrengst+' ')+outputText(id,n),
+    q?(copy.ui.bouwkosten+' ')+shortage(q)+buildTime(id,n):copy.ui.hoogsteNiveau,
+    (copy.ui.vereisten+' ')+requirements(id,n),q?reason(q):''].filter(Boolean).join('\n');
   return `<button class="plot ${level?'built':''} ${ready?'ready':'blocked'}" data-do="${ready?'build':'peek'}:${id}" ${tip(help)}>
     ${buildingArt(id)}${battery(game.hp?.[id])}<small>${compactNames[id]} ${roman[displayed]} - ${b.levels[displayed-1].label}</small>
     ${level?'<b class="rank">'+roman[level]+'</b>':''}
@@ -2723,10 +2554,10 @@ function studySummary() {
     .filter(x=>x.q&&!x.t.requires.some(key=>!game.learned.includes(key)))
     .sort((a,b)=>Number(b.q.ready)-Number(a.q.ready)||a.id-b.id).slice(0,3);
   const known=game.learned.length-1,active=game.academy?.active;
-  return `<div class="railTitle"><h2>${icon('book',18)} Kennis</h2><button data-do="book">${known}/${visibleStudies().length-1} ${icon('arrow',15)}</button></div>
+  return `<div class="railTitle"><h2>${icon('book',18)} ${copy.ui.kennis}</h2><button data-do="book">${known}/${visibleStudies().length-1} ${icon('arrow',15)}</button></div>
     <div class="progress"><i style="width:${100*known/(visibleStudies().length-1)}%"></i></div>
     <div class="research">${active?researchProgress():focus.map(({t,id,q})=>`<button data-do="book:${id}" ${tip(t.name+'\n'+shortage(q)+'\n'+reason(q))}>
-    ${glyph(id)}<span>${t.name}</span><small>${q.lock?'Tijdperk '+roman[t.era+1]:q.ready&&!unavailable()?'Klaar':'Bekijken'}</small></button>`).join('')||'Alle kennis ontdekt'}</div>`;
+    ${glyph(id)}<span>${t.name}</span><small>${q.lock?(copy.ui.tijdperk+' ')+roman[t.era+1]:q.ready&&!unavailable()?copy.ui.klaar:copy.ui.bekijken}</small></button>`).join('')||copy.ui.alleKennisOntdekt}</div>`;
 }
 function sidebar(){
   return `<section id="buildingList" tabindex="-1" aria-label="Gebouwen">
@@ -2741,8 +2572,8 @@ function drawLeftRail(same=true){
   if(!canTrade())railState.tradeOpen=false;
   const trade=railState.tradeOpen;
   $('studySummary').innerHTML=studySummary();
-  $('leftTabs').innerHTML=railTab('buildings',icon('build',15)+' Gebouwen',!trade)+
-    (canTrade()?railTab('trade',icon('trade',15)+' Handel',trade):'');
+  $('leftTabs').innerHTML=railTab('buildings',icon('build',15)+' '+copy.ui.gebouwen,!trade)+
+    (canTrade()?railTab('trade',icon('trade',15)+' '+copy.ui.handel,trade):'');
   $('buildPane').hidden=trade;
   if(!trade)$('buildPane').innerHTML=sidebar();
   drawTrade(same);
@@ -2750,8 +2581,8 @@ function drawLeftRail(same=true){
 function drawCouncil(){
   const right=railState.right,box=$('councilBody');
   const top=box.dataset.tab===right?box.scrollTop:0;
-  $('rightTabs').innerHTML=railTab('bonus',icon('crown',15)+' Aan het hof',right==='bonus')+
-    (game.hp?railTab('sheriff',icon('shield',15)+' Rovers',right==='sheriff'):'');
+  $('rightTabs').innerHTML=railTab('bonus',icon('crown',15)+' '+copy.ui.aanHetHof,right==='bonus')+
+    (game.hp?railTab('sheriff',icon('shield',15)+' '+copy.ui.rovers,right==='sheriff'):'');
   box.dataset.tab=right;
   $('council').classList.toggle('expanded',railState.mobileOpen);
   box.innerHTML=right==='bonus'?rewards():sheriffPanel();
@@ -2764,8 +2595,8 @@ function drawStandings(){
   const visible=railState.expanded?rows:rows.slice(0,rankLimit);
   const rank=$('ranking'), top=$('scores')?.scrollTop||0, left=$('scores')?.scrollLeft||0;
   const expand=rows.length>rankLimit?
-    `<button data-do="toggleRank" aria-controls="scores" aria-expanded="${railState.expanded}">${railState.expanded?'Toon top '+rankLimit:'Toon alle '+rows.length}</button>`:'';
-  rank.innerHTML=`<button class="spread" data-do="friends" title="Spelers bekijken"><strong>Ranglijst</strong><small>Aanzien</small></button>
+    `<button data-do="toggleRank" aria-controls="scores" aria-expanded="${railState.expanded}">${railState.expanded?(copy.ui.toonTop+' ')+rankLimit:(copy.ui.toonAlle+' ')+rows.length}</button>`:'';
+  rank.innerHTML=`<button class="spread" data-do="friends" title="Spelers bekijken"><strong>${esc(copy.ui.ranglijst)}</strong><small>${esc(copy.ui.aanzien)}</small></button>
     <ol id="scores">${visible.map((r,i)=>
     `<li class="${r.id===me?'self':''}"><span>${i+1}</span><span title="${esc(r.name)}">${esc(r.name)}</span><b>${fmt(r.fame)}</b></li>`).join('')}</ol>${expand}`;
   $('scores').scrollTop=top;
@@ -2821,8 +2652,7 @@ function drawPage() {
 }
 
 // Each building has a fixed place so the village stays familiar as it grows.
-const lots=[[19,27],[80,25],[27,71],[40,51],[10,54],[55,69],[91,48],[69,78],[79,57],
-  [13,83],[54,48],[40,23],[66,36],[88,82],[25,45],[55,18],[42,84],[66,13],[15,11],[83,86]];
+const lots=buildings.map(b=>b.lot);
 function settlement() {
   const [x,y]=slots[me];
   const plots=buildings.map((b,id)=>{
@@ -2837,22 +2667,28 @@ function settlement() {
       <path d="M-20 174 Q210 320 445 281 T1020 230 M205 -20 Q248 200 445 281 T824 580 M460 278 Q382 332 237 570 M470 275 Q623 195 782 -25" fill="none" stroke="#fff1cd" stroke-width="8" opacity=".8"/>
     </svg>${plots}${villageFinds()}</div>
     <div class="villageStats"><strong>${game.pop} inwoners</strong><span>${demand(world,game)} voedsel per beurt</span>
-      <span>${game.hungry?'Voedseltekort · −15% productie':game.stock[2]&&game.stock[4]?'Gevarieerd eten · +25% groei':'Graan en wild versnellen groei'}</span>
+      <span>${game.hungry?words(copy.help.shortage,{loss:fmt((1-balanceConfig.hungryProduction)*100)}):game.stock[2]&&game.stock[4]?words(copy.help.growth,{bonus:fmt((balanceConfig.mixedGrowth-1)*100)}):copy.pages.graanEnWildVersnellenGroei}</span>
       <span>Gunst +${fmt(game.favor/10)}%</span></div>
     <p>${sealLabel(game,game.seal)} · ${game.automatic} beurten door de rentmeester</p>
     ${game.hp?civicControls():''}${pilgrimage()}`;
 }
 
 // Prerequisites always point right. Longer edges run between the four rows.
-const positions=[null,[0,0],[0,3],[1,0],[1,3],[1,2],[2,2],[1,1],[2,0],[3,1],[3,2],[2,3],[4,0],[4,2],[4,3],[5,2],[3,0],[2,1],[6,1]];
+const positions=studies.map(t=>t.position);
 function researchProgress(){
   const job=game.academy?.active;
   if(!job)return '';
   return `<button class="studyProgress" data-do="study:${job.id}">${icon('book',15)} ${studies[job.id].name} · nog ${job.left} van ${job.duration} beurten</button>`;
 }
-const unlocks=id=>id===curriculum.finale?'Eenmalig +1 religie':buildings.filter(b=>b.study===id).map(b=>b.name).join(' en ');
-const prerequisitesText=t=>t.requires.map(i=>studies[i].name).join(' en ')||'Geen';
+function studyEffects(id,links=false){
+  const reward=Object.entries(studies[id].reward||{}).map(([k,n])=>copy.pages.eenmalig+n+' '+goods[k].toLowerCase());
+  const opens=visibleBuildings().flatMap((b,i)=>b.study===id?[links?buildingLink(i):b.name]:[]);
+  return [...reward,...opens].join(' en ')||copy.pages.vervolgonderzoek;
+}
+const unlocks=id=>studyEffects(id);
+const prerequisitesText=t=>t.requires.map(i=>studies[i].name).join(' en ')||copy.pages.geen;
 function knowledge() {
+  const width=Math.max(...visibleStudies().slice(1).map(t=>t.position[0]))*174+161;
   let edges='',nodes='';
   visibleStudies().forEach((t,id)=>{
     if (!id) return;
@@ -2860,7 +2696,7 @@ function knowledge() {
     const q=quote(world,game,'learn',id);
     const current=game.academy?.active?.id===id;
     const status=current?'current':!q?'done':q.ready&&!unavailable()?'available':'waiting';
-    const label=current?'Nog '+game.academy.active.left+' beurten':!q?'Ontdekt':q.lock?icon('lock',12)+' Vereisten':q.ready&&!unavailable()?'Onderzoeken':'Kosten';
+    const label=current?(copy.pages.nog+' ')+game.academy.active.left+' beurten':!q?copy.pages.ontdekt:q.lock?icon('lock',12)+' Vereisten':q.ready&&!unavailable()?copy.pages.onderzoeken:copy.pages.kosten;
     for (const prior of t.requires) {
       const [a,b]=positions[prior];
       const start=a*174+146,top=b*97+40,end=y+40;
@@ -2869,28 +2705,28 @@ function knowledge() {
         `M${start} ${top} H${start+14} V${end} H${x}`;
       edges+=`<path d="${d}" stroke="${game.learned.includes(prior)?'#577860':'#c6c3af'}"/>`;
     }
-    const help=[t.name,'Opent '+unlocks(id),'Vereist · '+prerequisitesText(t),q?shortage(q):'Ontdekt',q?reason(q):''].filter(Boolean).join('\n');
+    const help=[t.name,(copy.ui.opent+' ')+unlocks(id),(copy.pages.vereist+' ')+prerequisitesText(t),q?shortage(q):copy.pages.ontdekt,q?reason(q):''].filter(Boolean).join('\n');
     nodes+=`<button id="study-${id}" class="node ${status}" style="left:${x}px;top:${y}px" data-do="study:${id}" ${tip(help)}>
       <span>${glyph(id)} ${game.academy?curriculum.duration[id]+' beurten':roman[t.era+1]} ${!q?icon('check',14):''}</span><b>${t.name}</b><small>${label}</small></button>`;
   });
-  return `${game.academy?researchProgress()||'<p>Kies een onderzoek. Je betaalt bij de start en kunt één onderwerp tegelijk onderzoeken.</p>':'<p>Onderzoek volgt de tijdperken van deze wereld.</p>'}
-    <div id="branches" tabindex="0" aria-label="Technologieboom"><div class="tree"><svg width="1205" height="390" fill="none" stroke-width="2">${edges}</svg>${nodes}</div></div>
-    <div class="key"><span>Ontdekt</span><span>Beschikbaar</span><span>Vergrendeld</span></div>`;
+  return `${game.academy?researchProgress()||'<p class="prose">'+esc(copy.pages.kiesEenOnderzoekJeBetaaltBij)+'</p>':'<p class="prose">'+esc(copy.pages.onderzoekVolgtDeTijdperkenVanDeze)+'</p>'}
+    <div id="branches" tabindex="0" aria-label="Technologieboom"><div class="tree" style="width:${width}px"><svg width="${width}" height="390" fill="none" stroke-width="2">${edges}</svg>${nodes}</div></div>
+    <div class="key"><span>${esc(copy.pages.ontdekt)}</span><span>${esc(copy.pages.beschikbaar)}</span><span>${esc(copy.pages.vergrendeld)}</span></div>`;
 }
 function researchDetail(id) {
   const t=studies[id], q=quote(world,game,'learn',id);
   const active=game.academy?.active;
-  return `<section><h3>${t.name}</h3><p>${game.academy?curriculum.duration[id]+' beurten · ook bij afwezigheid':'Tijdperk '+roman[t.era+1]}</p>
-    <p>${jump('book:'+id,'Bekijk in de kennisboom')}</p>
-    <p>Voorkennis · ${t.requires.map(studyLink).join(' en ')||'Geen'}</p><p>Opent · ${id===curriculum.finale?unlocks(id):visibleBuildings().flatMap((b,i)=>b.study===id?[buildingLink(i)]:[]).join(' en ')}</p>
-    ${active?.id===id?`<p>Betaald · nog ${active.left} ${active.left===1?'beurt':'beurten'}</p>`:q?`<p>${game.academy?"Bij de start · ":""}${listCost(q.cost)} · ${jump("stock","Voorraad")}</p><p>${active?'Er loopt al onderzoek naar '+studyLink(active.id)+'.':q.lock.startsWith('Eerst ')?'Onderzoek eerst de onderstreepte voorkennis.':reason(q)}</p>${btn('learn:'+id,'Onderzoeken · 1 actie','primary',!q.ready||unavailable())}`:
-      '<p>Ontdekt</p>'+button('village','Naar Dorp')}</section>`;
+  return `<section><h3>${t.name}</h3><p>${game.academy?curriculum.duration[id]+' beurten · ook bij afwezigheid':(copy.ui.tijdperk+' ')+roman[t.era+1]}</p>
+    <p>${jump('book:'+id,copy.pages.bekijkInDeKennisboom)}</p>
+    <p>Voorkennis · ${t.requires.map(studyLink).join(' en ')||copy.pages.geen}</p><p>Opent · ${studyEffects(id,true)}</p>
+    ${active?.id===id?`<p>Betaald · nog ${active.left} ${active.left===1?'beurt':'beurten'}</p>`:q?`<p>${game.academy?"Bij de start · ":""}${listCost(q.cost)} · ${jump("stock","Voorraad")}</p><p>${active?(copy.pages.erLooptAlOnderzoekNaar+' ')+studyLink(active.id)+'.':t.requires.some(i=>!game.learned.includes(i))?copy.pages.onderzoekEerstDeOnderstreepteVoorkennis:reason(q)}</p>${btn('learn:'+id,copy.pages.onderzoeken1Actie,'primary',!q.ready||unavailable())}`:
+      '<p class="prose">'+esc(copy.pages.ontdekt)+'</p>'+button('village',copy.pages.naarDorp)}</section>`;
 }
 function receipt(row) {
-  if(!row.delta)return 'Voor deze oude melding is geen uitsplitsing opgeslagen.';
+  if(!row.delta)return copy.pages.voorDezeOudeMeldingIsGeen;
   const changes=Object.entries(row.delta).map(([id,n])=>
     (Math.abs(n)<.005?(n>0?'+':'−')+'<0,01':sign(n))+' '+goods[id]);
-  return changes.join(' · ')||'Geen directe voorraadwijziging.';
+  return changes.join(' · ')||copy.pages.geenDirecteVoorraadwijziging;
 }
 
 let journalOpen=false;
@@ -2902,19 +2738,19 @@ function drawJournal(same){
   const list=$('journalRows'),toggle=$('journalToggle');
   if(!same)journalOpen=matchMedia('(min-width:1051px)').matches;
   toggle.setAttribute('aria-expanded',String(journalOpen));
-  toggle.innerHTML=icon('log',16)+' Kroniek <span>'+(journalOpen?'−':'+')+'</span>';
+  toggle.innerHTML=icon('log',16)+' '+copy.ui.kroniek+' <span>'+(journalOpen?'−':'+')+'</span>';
   list.hidden=!journalOpen;
   if(!journalOpen)return;
   const rows=game.log.map(row=>{
-    const stamp=Math.floor(year(row.elapsed??Math.max(0,row.turn-1)));
+    const stamp=Math.floor(year(row.elapsed??Math.max(0,row.turn-1),game));
     const note=receipt(row);
-    const hint=row.message+'\\nBeurt '+row.turn+' · '+note;
+    const hint=words(copy.help.journal,{event:row.message,turn:row.turn,receipt:note});
     return `<details><summary ${tip(hint)}><time>${stamp}</time><span>${esc(row.message)}</span></summary><p>${esc(note)}</p></details>`;
   }).join('');
   if(same&&list.source===rows)return;
   const top=same?list.scrollTop:0;
   list.source=rows;
-  list.innerHTML=rows||'<p>Nog geen gebeurtenissen.</p>';
+  list.innerHTML=rows||'<p class="prose">'+esc(copy.pages.nogGeenGebeurtenissen)+'</p>';
   list.scrollTop=top;
 }
 
@@ -2922,7 +2758,7 @@ function pilgrimage() {
   if (solo) return '';
   const churches=roster.filter(r=>r.id!==me&&(r.level[15]||r.level[17]));
   if (!churches.length) return '';
-  return `<section><h3>Bedevaart</h3><p>Eens per tien beurten · twee beurten +10% productie. Het ontvangende dorp krijgt 2 religie en 0,2 aanzien.</p>
+  return `<section><h3>${esc(copy.pages.bedevaart)}</h3><p>${esc(copy.pages.eensPerTienBeurtenTweeBeurten)}</p>
     ${churches.map(r=>button('visit:'+r.id,esc(r.name),unavailable()||game.turn-game.lastVisit<10)).join(' ')}</section>`;
 }
 
@@ -2969,12 +2805,12 @@ function tradeInput(e) {
     $('ask').value=Math.max(1,Math.round(amount*ratio));
   }
   const ask=Number($('ask').value);
-  $('askLabel').textContent='Ik vraag in '+goods[want];
+  $('askLabel').textContent=(copy.pages.ikVraagIn+' ')+goods[want];
   const valid=Number.isInteger(amount)&&amount>0&&amount<=tradeMax(game)&&amount<=game.stock[give];
   const received=exchangeYield(world,game,give,want,amount);
   $('revenue').textContent=`Voorraad ${fmt(game.stock[give])} ${goods[give]} · Verkoopwaarde ${fmt(rate*amount)} rijkdom`;
-  $('ratio').textContent=give===want?'Kies twee verschillende grondstoffen.':!received?'Bied meer aan voor minstens één stuk.':
-    `Je ontvangt ${received} ${goods[want]} · 20% handelskosten, naar beneden afgerond.`;
+  $('ratio').textContent=give===want?copy.pages.kiesTweeVerschillendeGrondstoffen:!received?copy.pages.biedMeerAanVoorMinstensEen:
+    words(copy.help.trade,{received,resource:goods[want],fee:balanceConfig.tradeFeePercent});
   $('exchange').dataset.expected=received;
   $('exchange').disabled=marketBlocked()||!valid||give===want||!received;
   $('sell').disabled=marketBlocked()||!valid;
@@ -2982,78 +2818,78 @@ function tradeInput(e) {
 }
 function marketView() {
   const partners=roster.filter(r=>!solo&&r.id!==me&&r.level[10]);
-  const pick=(key,n)=>`<select aria-label="${key==='give'?'Aanbieden':'Ontvangen'}" id="${key}">${options(goods.slice(0,13),n)}</select>`;
-  const number=key=>`<input aria-label="${key==='amount'?'Aantal aanbieden':'Aantal ontvangen'}" type="number" min="1" max="100000" id="${key}" value="10">`;
+  const pick=(key,n)=>`<select aria-label="${key==='give'?copy.pages.aanbieden:copy.ui.ontvangen}" id="${key}">${options(goods.slice(0,13),n)}</select>`;
+  const number=key=>`<input aria-label="${key==='amount'?copy.pages.aantalAanbieden:copy.pages.aantalOntvangen}" type="number" min="1" max="100000" id="${key}" value="10">`;
   const offers=session.offers.map(o=>{
     const paused=o.paused||o.ask>tradeMax(game);
     const disabled=marketBlocked()||paused||game.stock[o.want]<o.ask;
-    const label=esc(roster.find(r=>r.id===o.from)?.name||'Dorp');
+    const label=esc(roster.find(r=>r.id===o.from)?.name||copy.ui.dorp);
     return `<article><b>${label}</b>
       <p>${o.amount} ${goods[o.give]} voor ${o.ask} ${goods[o.want]}</p>
-      ${o.from===me?'Jouw aanbod':`<button data-do="accept:${o.from}" data-offer="${o.id}" class="secondary" ${disabled?'disabled':''}>${paused?'Gepauzeerd':'Accepteren'}</button>`}</article>`;
+      ${o.from===me?copy.pages.jouwAanbod:`<button data-do="accept:${o.from}" data-offer="${o.id}" class="secondary" ${disabled?'disabled':''}>${paused?copy.pages.gepauzeerd:copy.pages.accepteren}</button>`}</article>`;
   }).join('');
   return `<div class="exchange">
-    <p>${game.hp?'Max. '+tradeMax(game)+' per partij · geen actie':'Handelen kost 1 actie'}</p>
-    <div class="offerRow"><b>Ik bied</b>${pick('give',0)}${number('amount')}</div>
+    <p>${game.hp?(copy.pages.max+' ')+tradeMax(game)+' per partij · geen actie':copy.pages.handelenKost1Actie}</p>
+    <div class="offerRow"><b>${esc(copy.pages.ikBied)}</b>${pick('give',0)}${number('amount')}</div>
     <p id="revenue"></p>
-    <button id="sell" data-do="sell" class="secondary">Verkopen</button>
-    <div class="offerRow"><b>Ik ontvang</b>${pick('want',1)}</div>
+    <button id="sell" data-do="sell" class="secondary">${esc(copy.pages.verkopen)}</button>
+    <div class="offerRow"><b>${esc(copy.pages.ikOntvang)}</b>${pick('want',1)}</div>
     <p id="ratio" role="status"></p>
-    <button id="exchange" class="primary" data-do="exchange">Direct ruilen</button>
+    <button id="exchange" class="primary" data-do="exchange">${esc(copy.pages.directRuilen)}</button>
     </div>
     <section class="exchange" ${solo?'hidden':''}><h3>Aanbiedingen</h3>
-    <p>${partners.length?'Handelspartners · '+partners.map(r=>esc(r.name)).join(', '):'Nog geen andere handelsposten.'}</p>
+    <p>${partners.length?(copy.pages.handelspartners+' ')+partners.map(r=>esc(r.name)).join(', '):copy.pages.nogGeenAndereHandelsposten}</p>
     <p>Bied de partij hierboven aan voor een eigen prijs. Bekijk je ${jump('stock','voorraad')}.</p>
     <div class="offerRow"><label for="ask" id="askLabel"></label>${number('ask')}</div>
-    <button id="offer" class="secondary" data-do="offer">Aanbieden</button>
-    <small>Een nieuw aanbod vervangt je vorige. ${game.hp?'Plaatsen en accepteren kosten ieder één transactie voor wie klikt.':'Aanbieden of accepteren kost 1 actie.'}</small>
-    ${offers||'<p>Er staan nog geen aanbiedingen open.</p>'}
-    <small>${game.hp?'Bonus per dorpspaar eenmaal per tijdvak bij een waarde van minstens 5 per partij. De handelsteller stijgt maximaal eenmaal per beurt.':'Na een ruil ontvangen beide dorpen 5 rijkdom en 0,15 aanzien.'}</small></section>`;
+    <button id="offer" class="secondary" data-do="offer">${esc(copy.pages.aanbieden)}</button>
+    <small>Een nieuw aanbod vervangt je vorige. ${game.hp?copy.pages.plaatsenEnAccepterenKostenIederEen:copy.pages.aanbiedenOfAccepterenKost1Actie}</small>
+    ${offers||'<p class="prose">'+esc(copy.pages.erStaanNogGeenAanbiedingenOpen)+'</p>'}
+    <small>${game.hp?copy.pages.bonusPerDorpspaarEenmaalPerTijdvak:words(copy.help.tradeBonus,{wealth:fmt(balanceConfig.tradeBonus),prestige:fmt(balanceConfig.tradePrestige)})}</small></section>`;
 }
 
 function lobbyView() {
   let saved='';
   try { saved=localStorage.getItem('wx:last')||'' } catch {}
-  return `<p>Kies een naam en een dorpszegel. Je kunt zonder e-mailadres spelen.</p>
-    <section><label>Dorpsnaam<input id="tribe" maxlength="24" placeholder="Bijvoorbeeld Dunmere"></label>
-    <label>Dorpszegel<select id="seal">${options(seals.map((_,i)=>sealLabel({academy:true},i)))}</select></label>
-    <details><summary>Wereldregels · ${profile.xp} kroniek-XP</summary><p>Kies tot drie regels voor een nieuwe wereld. Met elke voltooide gastwereld als host ontgrendel je een regel.</p>
+  return `<p>${esc(copy.lobby.kiesEenNaamEnEenDorpszegel)}</p>
+    <section><label>${esc(copy.lobby.dorpsnaam)}<input id="tribe" maxlength="24" placeholder="Bijvoorbeeld Dunmere"></label>
+    <label>${esc(copy.lobby.dorpszegel)}<select id="seal">${options(seals.map((_,i)=>sealLabel({academy:true},i)))}</select></label>
+    <details><summary>Wereldregels · ${profile.xp} kroniek-XP</summary><p>${esc(copy.lobby.kiesTotDrieRegelsVoorEen)}</p>
     ${modifiers.map((m,i)=>`<label><input type="checkbox" name="mod" value="${i+1}" ${i>=profile.xp?'disabled':''}> ${m.replace(' en handelskennis','')}</label>`).join('')}
-    ${button('account','Optioneel aanmelden')}</details>
-    ${btn('create','Nieuwe wereld maken')}</section>
-    <section><label>Wereldcode<input id="room" value="${esc(saved)}" autocomplete="off"></label>
-    ${button('join','Nieuw dorp stichten')}<hr>
-    <label>Privécode voor herstel op een ander apparaat<input id="recovery" type="password" autocomplete="off" placeholder="Op dit apparaat mag dit leeg blijven"></label>
-    ${btn('resume','Verder spelen')}</section>`;
+    ${button('account',copy.lobby.optioneelAanmelden)}</details>
+    ${btn('create',copy.lobby.nieuweWereldMaken)}</section>
+    <section><label>${esc(copy.lobby.wereldcode)}<input id="room" value="${esc(saved)}" autocomplete="off"></label>
+    ${button('join',copy.lobby.nieuwDorpStichten)}<hr>
+    <label>${esc(copy.lobby.privecodeVoorHerstelOpEenAnder)}<input id="recovery" type="password" autocomplete="off" placeholder="Op dit apparaat mag dit leeg blijven"></label>
+    ${btn('resume',copy.ui.verderSpelen)}</section>`;
 }
 
 function codeView() {
-  return `<section><h3>Deel deze wereldcode met vrienden</h3>
+  return `<section><h3>${esc(copy.lobby.deelDezeWereldcodeMetVrienden)}</h3>
     <input id="publicCode" readonly value="${credentials.room}">
-    ${button('copy:0','Wereldcode kopiëren')}</section>
-    <section><h3>Bewaar je privécode apart</h3>
-    <p>Wie beide codes heeft, bestuurt jouw dorp. Bewaar ze in je wachtwoordmanager voor je van browser wisselt. Zonder privécode en browsergegevens is herstel onmogelijk.</p>
+    ${button('copy:0',copy.lobby.wereldcodeKopieren)}</section>
+    <section><h3>${esc(copy.lobby.bewaarJePrivecodeApart)}</h3>
+    <p>${esc(copy.lobby.wieBeideCodesHeeftBestuurtJouw)}</p>
     <input id="privateCode" readonly type="password" value="${credentials.key}">
-    ${button('copy:1','Privécode kopiëren')} ${button('reveal','Tonen of verbergen')}</section>
-    ${inLobby()?btn('friends','Naar de lobby'):btn('close','Naar mijn dorp')}`;
+    ${button('copy:1',copy.lobby.privecodeKopieren)} ${button('reveal',copy.lobby.tonenOfVerbergen)}</section>
+    ${inLobby()?btn('friends',copy.lobby.naarDeLobby):btn('close',copy.lobby.naarMijnDorp)}`;
 }
 
 function profileView() {
   if (profile.active) return `<p>${profile.xp} kroniek-XP · ${profile.items.length} voorwerpen</p>
-  ${!solo&&!session.linked?btn('link','Dit dorp blijvend koppelen'):''}
-  ${button('signout','Afmelden')} ${button(solo?'online':'relics','Terug')}`;
-  return `<p>Optioneel voor kroniek-XP. Nieuwe verzamelingen horen bij hun wereld. Voor het herstel van je dorp gebruik je altijd de twee codes.</p>
-  <label>E-mailadres<input type="email" id="email"></label>
-  <label>Wachtwoord<input type="password" id="password"></label>
-  ${btn('login','Aanmelden')} ${button('register','Registreren')}`;
+  ${!solo&&!session.linked?btn('link',copy.lobby.ditDorpBlijvendKoppelen):''}
+  ${button('signout',copy.lobby.afmelden)} ${button(solo?'online':'relics',copy.lobby.terug)}`;
+  return `<p>${esc(copy.lobby.optioneelVoorKroniekXpNieuweVerzamelingen)}</p>
+  <label>${esc(copy.lobby.eMailadres)}<input type="email" id="email"></label>
+  <label>${esc(copy.lobby.wachtwoord)}<input type="password" id="password"></label>
+  ${btn('login',copy.lobby.aanmelden)} ${button('register',copy.lobby.registreren)}`;
 }
 
 function settingsView() {
-  if (!solo) return button('codes','Mijn codes')+button('account','Kroniek koppelen')+button('online','Andere wereld')+button('local','Lokale simulatie');
-  return `<p>Simuleer de ontwikkeling van je dorp met een actieve bouwstrategie. De simulatie wordt lokaal bewaard.</p>
-  ${button('ten','10 beurten',ended())} ${button('finish','Tot de eindstand',ended())} ${button('overview','Voorbeeld met 20 dorpen')}
-  <section><label>Nieuw begin<select id="seal">${options(seals.map((_,i)=>sealLabel({academy:true},i)),game.seal)}</select></label>${button('reset','Simulatie opnieuw starten')}</section>
-  ${btn('online','Online spelen')}`;
+  if (!solo) return button('codes',copy.lobby.mijnCodes)+button('account',copy.lobby.kroniekKoppelen)+button('online',copy.lobby.andereWereld)+button('local',copy.lobby.lokaleSimulatie);
+  return `<p>${esc(copy.lobby.simuleerDeOntwikkelingVanJeDorp)}</p>
+  ${button('ten','10 beurten',ended())} ${button('finish',copy.lobby.totDeEindstand,ended())} ${button('overview',copy.ui.voorbeeldMet20Dorpen)}
+  <section><label>${esc(copy.lobby.nieuwBegin)}<select id="seal">${options(seals.map((_,i)=>sealLabel({academy:true},i)),game.seal)}</select></label>${button('reset',copy.lobby.simulatieOpnieuwStarten)}</section>
+  ${btn('online',copy.ui.onlineSpelen)}`;
 }
 
 
@@ -3066,10 +2902,10 @@ function opportunities() {
     session.offers.some(o=>o.from!==me && game.stock[o.want]>=o.ask));
   const visit=!solo && !unavailable() && game.turn-game.lastVisit>=10 &&
     roster.some(r=>r.id!==me&&(r.level[15]||r.level[17]));
-  const gifts=inLobby()||ended()||game.turn>=rules.turns?0:[
+  const gifts=inLobby()||ended()||game.turn>=timing(game).turns?0:[
     game.days.gift!==day(),
     game.days.favor!==day()&&game.favor<cap(world),
-    (game.coupons>0||(age(turnNumber(game))>=2&&game.days.free!==day())) &&
+    (game.coupons>0||(age(turnNumber(game),game)>=2&&game.days.free!==day())) &&
       buildings.some((_,id)=>game.level[id]&&quote(world,game,'build',id)?.lock==='')
   ].filter(Boolean).length;
   return {build,learn,trade,visit,gifts};
@@ -3082,60 +2918,60 @@ function shortcut(action,symbol,label,count) {
 
 function turnBar() {
   const {build,learn,trade,visit,gifts}=opportunities();
-  const waiting=ended()||game.turn>=rules.turns||(game.history||game.finds).length===99?0:pendingMoments(game).length;
+  const waiting=ended()||game.turn>=timing(game).turns||(game.history||game.finds).length===99?0:pendingMoments(game).length;
   const next=suggest();
   const construction=next.op==='build'?next.id:build[0];
   const research=next.op==='learn'?next.id:learn[0];
   const toBuild='detail:'+construction, toLearn='study:'+research;
-  const links=[shortcut('bonus','crown','Aan het hof'+(gifts?' · '+gifts+' beschikbaar':''),gifts)];
-  if (game.hp&&!inLobby()) links.unshift(shortcut('sheriff','shield',game.level[18]?'Rovers en gerechtshof':'Sheriff nog niet beschikbaar · Bekijk de vereisten',game.raids.filter(o=>o.active).length));
-  if (waiting) links.push(shortcut('relics','star','Onthul een voorwerp',waiting));
-  if (build.length) links.push(shortcut('buildings','build','Gebouwen · '+build.length+' bouwmogelijkheden',build.length));
-  if (learn.length) links.push(shortcut(toLearn,'book','Onderzoeken · '+studies[research].name,learn.length));
-  if (trade) links.push(shortcut('trade','trade','Handel · verkopen of ruilen'));
-  if (visit) links.push(shortcut('village','village','Bedevaart beschikbaar'));
+  const links=[shortcut('bonus','crown',copy.ui.aanHetHof+(gifts?' · '+gifts+' beschikbaar':''),gifts)];
+  if (game.hp&&!inLobby()) links.unshift(shortcut('sheriff','shield',game.level[18]?copy.suggestions.roversEnGerechtshof:copy.suggestions.sheriffNogNietBeschikbaarBekijkDe,game.raids.filter(o=>o.active).length));
+  if (waiting) links.push(shortcut('relics','star',copy.suggestions.onthulEenVoorwerp,waiting));
+  if (build.length) links.push(shortcut('buildings','build',(copy.suggestions.gebouwen+' ')+build.length+' bouwmogelijkheden',build.length));
+  if (learn.length) links.push(shortcut(toLearn,'book',(copy.suggestions.onderzoeken+' ')+studies[research].name,learn.length));
+  if (trade) links.push(shortcut('trade','trade',copy.suggestions.handelVerkopenOfRuilen));
+  if (visit) links.push(shortcut('village','village',copy.suggestions.bedevaartBeschikbaar));
   $('shortcuts').innerHTML=links.join('');
 
   let hint='',link='';
   const active=!ended()&&game.open;
-  if (inLobby()) { hint=session.host===me?'Open de lobby om het spel te starten':'Wachten op de host · Dorp voorbereiden';link='friends' }
-  else if (ended()) hint='Eindstand · '+world.end.reason;
-  else if(occupied(game)){hint='Beantwoord de inval';link='defend'}
+  if (inLobby()) { hint=session.host===me?copy.suggestions.openDeLobbyOmHetSpel:copy.suggestions.wachtenOpDeHostDorpVoorbereiden;link='friends' }
+  else if (ended()) hint=(copy.suggestions.eindstand+' ')+world.end.reason;
+  else if(occupied(game)){hint=copy.suggestions.beantwoordDeInval;link='defend'}
   else if (waiting) {
-    hint='Onthul je voorwerp · '+pendingMoments(game)[0].title;
+    hint=(copy.suggestions.onthulJeVoorwerp+' ')+pendingMoments(game)[0].title;
     link='relics';
   }
-  else if (!balance()) hint=game.turn>=rules.turns?'Wachten op de andere dorpen':'Je volgende beurt komt vanzelf beschikbaar';
-  else if (auto) hint='De simulatie speelt je beurten';
-  else if (!actionsLeft(game)) hint='Alle acties gebruikt';
+  else if (!balance()) hint=game.turn>=timing(game).turns?copy.suggestions.wachtenOpDeAndereDorpen:copy.suggestions.jeVolgendeBeurtKomtVanzelfBeschikbaar;
+  else if (auto) hint=copy.suggestions.deSimulatieSpeeltJeBeurten;
+  else if (!actionsLeft(game)) hint=copy.suggestions.alleActiesGebruikt;
   else if (learn.length&&(next.op==='learn'||!build.length)) {
-    hint='Onderzoek '+studies[research].name;
+    hint=(copy.ui.onderzoek+' ')+studies[research].name;
     link=toLearn;
   } else if (build.length) {
-    hint=(game.level[construction]?'Verbeter ':'Bouw ')+buildingTitle(construction,game.level[construction]+1);
+    hint=(game.level[construction]?(copy.ui.verbeter+' '):(copy.suggestions.bouw+' '))+buildingTitle(construction,game.level[construction]+1);
     link=toBuild;
   } else if (gifts) {
-    hint='Haal je geschenken op aan het hof';
+    hint=copy.suggestions.haalJeGeschenkenOpAanHet;
     link='bonus';
   } else if (visit) {
-    hint='Maak een bedevaart';
+    hint=copy.suggestions.maakEenBedevaart;
     link='village';
   } else if (trade) {
-    hint='Bekijk de handelspost';
+    hint=copy.suggestions.bekijkDeHandelspost;
     link='trade';
-  } else hint='Spaar grondstoffen voor je volgende beurt';
+  } else hint=copy.suggestions.spaarGrondstoffenVoorJeVolgendeBeurt;
 
   const event=eventAt(world,turnNumber(game));
-  const note=inLobby()?'Deel de wereldcode vóór de start.':!solo&&!ended()?'Tijdvak van 8 uur · '+game.pace.strikes+'/5 strikes'+(game.hungry?' · Voedseltekort':event>=0?' · '+events[event]:''):game.hungry?'Voedseltekort · −15% productie':event>=0?events[event]:
-    active?'Je ontvangt automatisch grondstoffen bij de beurtstart.':'';
+  const note=inLobby()?copy.suggestions.deelDeWereldcodeVoorDeStart:!solo&&!ended()?(copy.suggestions.tijdvakVan+' ')+timing(game).windowHours+' uur · '+game.pace.strikes+'/'+timing(game).strikeLimit+' strikes'+(game.hungry?' · Voedseltekort':event>=0?' · '+events[event]:''):game.hungry?words(copy.help.shortage,{loss:fmt((1-balanceConfig.hungryProduction)*100)}):event>=0?events[event]:
+    active?copy.suggestions.jeOntvangtAutomatischGrondstoffenBijDe:'';
   const empty=!waiting && !trade && (!actionsLeft(game)||!(build.length||learn.length||visit||gifts));
   const counter=`<div class="actionCount" aria-label="${actionsLeft(game)} acties over">
-    <strong>${actionsLeft(game)}/${rules.actions}</strong> acties over</div>`;
-  $('task').innerHTML=`<div class="advice"><small>${ended()?'Spel afgelopen':'Suggestie'}</small>
+    <strong>${actionsLeft(game)}/${timing(game).actions}</strong> acties over</div>`;
+  $('task').innerHTML=`<div class="advice"><small>${ended()?copy.ui.spelAfgelopen:copy.suggestions.suggestie}</small>
     ${link?btn(link,hint+' '+icon('arrow',15),'suggestion'):'<strong>'+esc(hint)+'</strong>'}
     ${note?'<p>'+note+'</p>':''}</div>
     ${active?counter:''}
-    ${inLobby()?btn('friends','Lobby'):ended()?btn('friends','Eindstand'):auto?btn('auto','Pauzeren'):btn('next','Volgende beurt '+icon('next',16),'primary '+(empty&&active?'pulse':''),!active)}`;
+    ${inLobby()?btn('friends',copy.ui.lobby):ended()?btn('friends',copy.suggestions.eindstand2):auto?btn('auto',copy.ui.pauzeren):btn('next',(copy.suggestions.volgendeBeurt+' ')+icon('next',16),'primary '+(empty&&active?'pulse':''),!active)}`;
 }
 // The private code stays separate from the public resume prompt.
 const activeKey='wx:active';
@@ -3148,7 +2984,7 @@ function remember() {
     localStorage.setItem('wx:last',credentials.room);
     localStorage.setItem(activeKey,JSON.stringify({room:credentials.room,id:me,name:game.name}));
   } catch {
-    notify('Opslaan in deze browser lukt niet. Bewaar je beide codes apart.');
+    notify(copy.lobby.opslaanInDezeBrowserLuktNiet);
   }
 }
 
@@ -3161,9 +2997,9 @@ function forget(room) {
 }
 
 function restoreView() {
-  return `<p>Verder spelen op wereld <strong class="hash">${esc(offered.room)}</strong> met dorp <strong>${esc(offered.name)}</strong>?</p>
-    <p>Nee wist ook de privécode op dit apparaat. Bewaar die apart als je later terug wilt.</p>
-    ${btn('continue','Ja')} ${button('forget','Nee')}`;
+  return `<p>${esc(copy.lobby.verderSpelenOpWereld)}<strong class="hash">${esc(offered.room)}</strong> met dorp <strong>${esc(offered.name)}</strong>?</p>
+    <p>${esc(copy.lobby.neeWistOokDePrivecodeOp)}</p>
+    ${btn('continue','Ja')} ${button('forget',copy.lobby.nee)}`;
 }
 
 function readSession() {
@@ -3176,7 +3012,7 @@ function readSession() {
     show('restore');
   } catch {
     try { localStorage.removeItem(activeKey) } catch {}
-    notify('Gebruik je wereldcode en privécode om verder te spelen.');
+    notify(copy.lobby.gebruikJeWereldcodeEnPrivecodeOm);
   }
 }
 
@@ -3189,7 +3025,7 @@ function handleFailure(error,room) {
     local();
     show('online');
   }
-  report(error.message || 'Geen verbinding. Probeer het opnieuw.');
+  report(error.message || copy.lobby.geenVerbindingProbeerHetOpnieuw);
 }
 
 async function resumeSaved() {
@@ -3220,32 +3056,32 @@ function playerRows() {
     const host=!solo && session.host===r.id;
     const kick=!solo && !ended() && session.host===me && r.id!==me;
     return `<div class="playerLine"><div><strong>${esc(r.name)}</strong>${host?' · host':''}${r.id===me?' · jij':''}
-      <small>${inLobby()?'In de lobby':r.pop+' inwoners · beurt '+r.turn+' · '+fmt(r.fame)+' aanzien'}${!solo&&!inLobby()?' · '+r.strikes+'/5 strikes':''}</small></div>
-      ${kick?button('kick:'+r.id,'Verwijderen'):''}</div>`;
+      <small>${inLobby()?copy.lobby.inDeLobby:r.pop+' inwoners · beurt '+r.turn+' · '+fmt(r.fame)+' aanzien'}${!solo&&!inLobby()?' · '+r.strikes+'/'+timing(game).strikeLimit+' strikes':''}</small></div>
+      ${kick?button('kick:'+r.id,copy.lobby.verwijderen):''}</div>`;
   }).join('');
 }
 
 function friends() {
   const winner=solo?game:roster.find(r=>r.id===world.end?.winner);
   const shared=world.end?.leaders?.length>1?world.end.leaders.map(id=>esc(roster.find(r=>r.id===id)?.name)).join(' en '):'';
-  const end=shared?'<h3>Gedeelde winst · '+shared+'</h3>':ended()?'<section><h3>'+esc(winner?.name||'Dorp')+' wint</h3>'+esc(world.end.reason)+'</section>':'';
-  const lobbyPanel=inLobby()?`<section><div class="spread"><b>${session.host===me?'Jij bent de host':'Wachten op de host'}</b>
-    ${session.host===me?btn('start','Start Game'):''}</div>
-    <p>Na de start kan niemand meer aansluiten. ${windowSize(game)} beurten per acht uur. Na vijf lege tijdvakken op rij vervalt je plek.</p>
-    <label>Wereldcode<input readonly value="${esc(credentials.room)}"></label>
-    <small>Deel deze code met je vrienden. Bewaar je privécode voor herstel.</small><br>${button('copy:0','Wereldcode kopiëren')} ${button('codes','Privécode bewaren')}</section>
+  const end=shared?'<h3>Gedeelde winst · '+shared+'</h3>':ended()?'<section><h3>'+esc(winner?.name||copy.ui.dorp)+' wint</h3>'+esc(world.end.reason)+'</section>':'';
+  const lobbyPanel=inLobby()?`<section><div class="spread"><b>${session.host===me?copy.lobby.jijBentDeHost:copy.lobby.wachtenOpDeHost}</b>
+    ${session.host===me?btn('start',copy.lobby.startGame):''}</div>
+    <p class="prose">${esc(words(copy.help.lobby,{turns:windowSize(game),hours:timing(game).windowHours,strikes:timing(game).strikeLimit}))}</p>
+    <label>${esc(copy.lobby.wereldcode)}<input readonly value="${esc(credentials.room)}"></label>
+    <small>${esc(copy.lobby.deelDezeCodeMetJeVrienden)}</small><br>${button('copy:0',copy.lobby.wereldcodeKopieren)} ${button('codes',copy.lobby.privecodeBewaren)}</section>
     <details><summary>Dorp voorbereiden · ${esc(game.name)}</summary>
-    <label>Dorpsnaam<input id="prepName" maxlength="24" value="${esc(game.name)}"></label>
-    <label>Dorpszegel<select id="prepSeal">${options(seals.map((_,i)=>sealLabel(game,i)),game.seal)}</select></label>
-    ${btn('prepare','Dorp opslaan')}</details>`:'';
-  return end+lobbyPanel+(solo?button('online','Online spelen'):inLobby()?'':button('codes','Wereldcode en herstel'))+
+    <label>${esc(copy.lobby.dorpsnaam)}<input id="prepName" maxlength="24" value="${esc(game.name)}"></label>
+    <label>${esc(copy.lobby.dorpszegel)}<select id="prepSeal">${options(seals.map((_,i)=>sealLabel(game,i)),game.seal)}</select></label>
+    ${btn('prepare',copy.lobby.dorpOpslaan)}</details>`:'';
+  return end+lobbyPanel+(solo?button('online',copy.ui.onlineSpelen):inLobby()?'':button('codes',copy.lobby.wereldcodeEnHerstel))+
     '<p>'+world.mods.map(i=>game.academy?modifiers[i-1].replace(' en handelskennis',''):modifiers[i-1]).join(' · ')+'</p>'+
     '<div id="playerList">'+playerRows()+'</div>';
 }
 
 function windowLabel() {
   if (solo || ended()) return '';
-  if (inLobby()) return 'Lobby · '+roster.length+'/20';
+  if (inLobby()) return (copy.lobby.lobby+' ')+roster.length+'/'+rules.maxPlayers;
   const reset=new Date(session.reset);
   const time=reset.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
   return balance()+'/'+windowSize(game)+' beurten · '+remainingTime()+' · '+time;
@@ -3266,7 +3102,7 @@ async function poll() {
     apply(data);
     if (started) {
       closeView();
-      notify('Het spel is gestart. Je eerste beurt staat klaar.');
+      notify(copy.lobby.hetSpelIsGestartJeEerste);
     } else if (view==='friends' && $('playerList') && !ended()) {
       $('playerList').innerHTML=playerRows();
     } else if (['friends','detail','research'].includes(view)) show(view,sub,true);
@@ -3293,9 +3129,9 @@ const toolKeys=['item','estate','relics','guideInfo'];
 const panelState={room:'',open:[],tools:[],pins:[],known:[],target:-1};
 const windowKey=()=>solo?'local-'+world.seed:'online-'+session.room+'-'+me;
 function remainingTime(){
-  if(solo)return 'Lokale simulatie';
+  if(solo)return copy.lobby.lokaleSimulatie;
   const ms=session.reset-Date.now()-offsetMs;
-  if(ms<=0)return 'Vernieuwen…';
+  if(ms<=0)return copy.council.vernieuwen;
   if(ms<60000)return '< 1 min';
   return Math.floor(ms/3600000)+'u '+Math.floor(ms/60000%60)+'m';
 }
@@ -3317,14 +3153,14 @@ function repairCard(id,item=false){
   const label=item?relics[id-1]:buildingTitle(id,q.n);
   return '<section><h3>'+esc(label)+'</h3><p>Gezondheid '+h*25+'% → '+(q.ruined?100:(h+1)*25)+'%</p>'+
     (item?'':('<p>Na herstel · '+outputText(id,q.n)+'</p>'))+
-    '<p>'+listCost(q.cost)+'</p>'+btn((item?'restoreItem:':'repair:')+id,(q.ruined?'Herbouwen':'Herstellen')+' · 1 actie','primary',unavailable()||!canPay(game,q.cost))+'</section>';
+    '<p>'+listCost(q.cost)+'</p>'+btn((item?'restoreItem:':'repair:')+id,(q.ruined?copy.council.herbouwen:copy.council.herstellen)+' · 1 actie','primary',unavailable()||!canPay(game,q.cost))+'</section>';
 }
 function civicControls(){
-  return '<div class="civic">'+(game.level[19]?button('estate','Automatisch herstel'):'')+'</div>';
+  return '<div class="civic">'+(game.level[19]?button('estate',copy.council.automatischHerstel):'')+'</div>';
 }
 function drawGangs(){
   const [tx,ty]=slots[me];
-  const bases=[[340,215],[1540,400],[1830,710]];
+  const bases=raidsConfig.groups.map(group=>group.base);
   const routes=frontier.gangs.map((name,i)=>{
     const [x,y]=mapPoint(bases[i]);
     const approaching=game.routes?.includes(i)||game.raids.some(o=>o.active&&o.gang===i);
@@ -3341,13 +3177,13 @@ function sheriffPanel(){
   let html='';
   if(!n){
     const knows=game.learned.includes(16);
-    const reason=game.ruins?.[18]?'Herbouw het '+buildingLink(18)+'.':
-      game.academy?.active?.id===16?'Je onderzoekt '+studyLink(16)+'. Nog '+game.academy.active.left+' beurten.':
-      knows?'Bouw het '+buildingLink(18)+' via '+jump('buildings','Gebouwen')+'.':
-      'Ontwikkel eerst '+studyLink(16)+' in de '+jump('book:16','kennisboom')+'. Bouw daarna het '+buildingLink(18)+'.';
+    const reason=game.ruins?.[18]?(copy.council.herbouwHet+' ')+buildingLink(18)+'.':
+      game.academy?.active?.id===16?(copy.council.jeOnderzoekt+' ')+studyLink(16)+'. Nog '+game.academy.active.left+' beurten.':
+      knows?(copy.council.bouwHet+' ')+buildingLink(18)+' via '+jump('buildings',copy.ui.gebouwen)+'.':
+      (copy.council.ontwikkelEerst+' ')+studyLink(16)+' in de '+jump('book:16','kennisboom')+'. Bouw daarna het '+buildingLink(18)+'.';
     html='<p class="locked">'+icon('lock',14)+' Sheriff nog niet beschikbaar</p><p>'+reason+'</p>';
   }
-  if(n)html+=button('detail:18','Gerechtshof '+roman[n]);
+  if(n)html+=button('detail:18',(copy.council.gerechtshof+' ')+roman[n]);
   if(n&&n<3){
     const q=quote(world,game,'build',18);
     html+='<p>Voor '+(n===1?'afkopen':'inhuren')+' heb je '+buildingLink(18,n+1)+' nodig.'+(q?.lock?' '+esc(q.lock):'')+'</p>';
@@ -3355,16 +3191,16 @@ function sheriffPanel(){
   if(n>=3&&!solo&&others.length){
     html+='<p>Doel <select aria-label="Doeldorp" id="raidTarget">'+others.map(r=>'<option value="'+r.id+'" '+(panelState.target===r.id?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></p>';
     const spent=game.hired===raidPeriod(game);
-    html+='<small>'+(spent?'Al ingehuurd in dit tijdvak.':'Eén per tijdvak · prijs in rijkdom. Kans na afkoopkeuze.')+'</small>';
+    html+='<small>'+(spent?copy.council.alIngehuurdInDitTijdvak:copy.council.eenPerTijdvakPrijsInRijkdom)+'</small>';
     html+=frontier.jobs.map((name,i)=>btn('order:'+i,name+' · '+Math.round(frontier.chances[i]*100)+'% · '+hirePrice(game,i),'secondary',spent||!game.open||ended()||occupied(game)||game.stock[13]<hirePrice(game,i))).join('');
-  }else if(n>=3)html+='<p>Inhuren vereist een ander online dorp.</p>';
-  return html+jump('guideInfo','Uitleg over overvallen');
+  }else if(n>=3)html+='<p class="prose">'+esc(copy.council.inhurenVereistEenAnderOnlineDorp)+'</p>';
+  return html+jump('guideInfo',copy.council.uitlegOverOvervallen);
 }
 function raidGuide(){
-  return '<p>Vanaf beurt 6 kunnen Wolf, Raaf en Everzwijn je dorp overvallen. Elke groep mag je dorp één keer per 24 uur treffen.</p>'+
-    '<p>Een inval begint vóór de opbrengst van je beurt. Bekijk de gevolgen in de kroniek.</p>'+
+  return '<p>'+words(copy.help.raids,{first:raidsConfig.firstTurn,groups:raidsConfig.groups.map(g=>g.name+' ('+g.cooldownWindows*timing(game).windowHours+' uur)').join(', ')})+'</p>'+
+    '<p class="prose">'+esc(copy.help.raidTiming)+'</p>'+
     '<p>Onderzoek '+studyLink(16)+' en bouw het '+buildingLink(18)+'.</p>'+
-    '<p>I · Eén sheriff woont in je dorp.<br>II · Koop invallen af. Bij afwezigheid betaal je automatisch als je genoeg voorraad hebt.<br>III · Huur rovers in en herken opdrachtgevers.</p>';
+    '<p class="prose">'+esc(copy.help.sheriff)+'</p>';
 }
 function decisionCards(){
   const cards=[];
@@ -3375,9 +3211,9 @@ function decisionCards(){
     });
   }
   if(game.raidGuide==='pending'){
-    cards.push({key:'intro',title:'Je eerste overval',body:raidGuide()+button('guide','Begrepen')});
+    cards.push({key:'intro',title:copy.council.jeEersteOverval,body:raidGuide()+button('guide',copy.council.begrepen)});
   }else if(panelState.tools.includes('guideInfo')){
-    cards.push({key:'guideInfo',title:'Overvallen',body:raidGuide(),optional:true});
+    cards.push({key:'guideInfo',title:copy.council.overvallen,body:raidGuide(),optional:true});
   }
   if(!game.hp||inLobby() || ended())return cards;
   const attacks=game.raids.filter(o=>o.active);
@@ -3385,17 +3221,17 @@ function decisionCards(){
     const cost=tribute(game);
     const body='<p>'+esc(frontier.jobs[o.k])+(o.by?' · '+esc(o.by):'')+'</p>'+
       '<p class="raidTime">'+esc(remainingTime())+'</p>'+
-      (i?'<p>Beantwoord eerst de vorige inval.</p>':
-      (game.level[18]>=2?'<p>Afkoop · '+listCost(cost)+'</p><small>Zonder antwoord betaal je als er voldoende voorraad is.</small>'+btn('pay','Afkopen','primary',!canPay(game,cost)):'')+
-      button('allow','Laten doorgaan'));
+      (i?'<p class="prose">'+esc(copy.council.beantwoordEerstDeVorigeInval)+'</p>':
+      (game.level[18]>=2?'<p>Afkoop · '+listCost(cost)+'</p><small>Zonder antwoord betaal je als er voldoende voorraad is.</small>'+btn('pay',copy.ui.afkopen,'primary',!canPay(game,cost)):'')+
+      button('allow',copy.council.latenDoorgaan));
     cards.push({key:'attack'+o.id,title:frontier.gangs[o.gang]+' · inval '+(i+1)+'/'+attacks.length,body});
   });
   const utility=(key,title,body)=>cards.push({key,title,body,optional:true});
   if(panelState.tools.includes('estate')&&game.level[19]){
     const repairs=game.hp.flatMap((h,id)=>h>0&&h<4?[compactNames[id]+' · '+h*25+'%']:[]);
-    utility('estate','Rentmeester','<p>'+Math.floor(game.level[19]*health(game,19))+' herstelpunt(en) per beurt · 25% per punt</p><label><input id="upkeep" type="checkbox" '+(game.upkeep?'checked':'')+'> Automatisch herstellen</label><p>'+esc(repairs.join(' · ')||'Geen beschadigde gebouwen')+'</p><small>Vanaf de volgende beurt. Herbouw puin zelf via '+jump('buildings','Gebouwen')+'.</small>'+button('detail:19','Gebouw bekijken'));
+    utility('estate',copy.council.rentmeester,'<p>'+Math.floor(value(game,19))+' herstelpunt(en) per beurt · 25% per punt</p><label><input id="upkeep" type="checkbox" '+(game.upkeep?'checked':'')+'> Automatisch herstellen</label><p>'+esc(repairs.join(' · ')||copy.council.geenBeschadigdeGebouwen)+'</p><small>Vanaf de volgende beurt. Herbouw puin zelf via '+jump('buildings',copy.ui.gebouwen)+'.</small>'+button('detail:19',copy.council.gebouwBekijken));
   }
-  if(panelState.tools.includes('item')&&panelState.item)utility('item','Voorwerp',repairCard(panelState.item,true)||'Volledig hersteld');
+  if(panelState.tools.includes('item')&&panelState.item)utility('item',copy.council.voorwerp,repairCard(panelState.item,true)||copy.council.volledigHersteld);
   return cards;
 }
 function saveDeck(){
@@ -3425,7 +3261,7 @@ function renderPanels(){
   p.pins=p.pins.filter(k=>keys.includes(k));
   const first=cards.find(c=>!c.optional&&!old.includes(c.key)&&!p.open.includes(c.key));
   if(first&&(!auto||first.key==='intro')&&!p.open.some(k=>k.startsWith('attack')))p.open.unshift(first.key);
-  if(keys.includes('intro')&&!old.includes('intro')&&auto){clearInterval(auto);auto=null;turnBar();$('controls').querySelector('[data-do=auto]').textContent='Simuleren'}
+  if(keys.includes('intro')&&!old.includes('intro')&&auto){clearInterval(auto);auto=null;turnBar();$('controls').querySelector('[data-do=auto]').textContent=copy.council.simuleren}
   const card=k=>cards.find(c=>c.key===k);
   dock.innerHTML=cards.filter(c=>!p.hidden.includes(c.key)&&!p.open.includes(c.key)).map(c=>
     '<button data-window="open" data-key="'+c.key+'">'+esc(c.title)+'</button>').join('');
@@ -3512,7 +3348,7 @@ async function panelAction(op,id){
   if(op==='order'){
     const cost=hirePrice(game,id),target=roster.find(r=>r.id===panelState.target);
     const warning=!game.level[16]&&game.stock[13]-cost<250?' Je houdt minder dan 250 rijkdom over voor je landhuis.':'';
-    const effect=['Je krijgt de helft van de buit.','Een voorwerp wisselt van dorp.','Tot 90 rijkdom. Falen kost 1 aanzien.','Eén dode. Falen kost 1 aanzien.'][id];
+    const effect=[copy.council.jeKrijgtDeHelftVanDe,copy.council.eenVoorwerpWisseltVanDorp,words(copy.help.ransom,{amount:raidsConfig.ransom}),copy.council.eenDodeFalenKost1Aanzien][id];
     if(target&&confirm(frontier.jobs[id]+' · '+target.name+' voor '+cost+' rijkdom? '+effect+warning+' De inzet blijft betaald bij falen of afkoop.')){
       await command({op:'hire',id:target.id,kind:id,cost});
     }
@@ -3524,15 +3360,15 @@ async function panelAction(op,id){
 function paint() {
   game.pop=population(game);
   navigation();
-  $('session').innerHTML=btn(solo?'online':'friends',icon('people',18)+(solo?' Online spelen':(inLobby()?' Lobby · ':' ')+roster.length+'/20'),'navbtn')+
-    ib('help','help','Speluitleg','round')+ib('settings','settings','Instellingen','round');
+  $('session').innerHTML=btn(solo?'online':'friends',icon('people',18)+(solo?' '+copy.ui.onlineSpelen:(inLobby()?' Lobby · ':' ')+roster.length+'/'+rules.maxPlayers),'navbtn')+
+    ib('help','help',copy.ui.speluitleg,'round')+ib('settings','settings',copy.ui.instellingen,'round');
   statusBar();
-  $('zoom').innerHTML=ib('out','minus','Uitzoomen')+ib('in','plus','Inzoomen')+ib('center','center','Mijn dorp')+ib('overview','layers',solo?'Voorbeeld met 20 dorpen':'Wereldkaart');
-  $('controls').innerHTML=ib('settings','settings','Instellingen')+
-    (solo?btn('auto',auto?'Pauzeren':icon('next',16)+' Simuleren','go',ended()):
-    btn('sync','Verversen','')+btn('pass','Overlaten','go',!game.open||ended()));
+  $('zoom').innerHTML=ib('out','minus',copy.ui.uitzoomen)+ib('in','plus',copy.ui.inzoomen)+ib('center','center',copy.ui.mijnDorp)+ib('overview','layers',solo?copy.ui.voorbeeldMet20Dorpen:copy.ui.wereldkaart);
+  $('controls').innerHTML=ib('settings','settings',copy.ui.instellingen)+
+    (solo?btn('auto',auto?copy.ui.pauzeren:icon('next',16)+' '+copy.council.simuleren,'go',ended()):
+    btn('sync',copy.ui.verversen,'')+btn('pass',copy.ui.overlaten,'go',!game.open||ended()));
   turnBar();
-  $('legend').innerHTML=[['stock','layers','Voorraad'],['buildings','build','Gebouwen'],['bonus','crown','Aan het hof'],['relics','star','Verzamelingen']]
+  $('legend').innerHTML=[['stock','layers',copy.ui.voorraad],['buildings','build',copy.ui.gebouwen],['bonus','crown',copy.ui.aanHetHof],['relics','star',copy.ui.verzamelingen]]
     .map(([k,symbol,label])=>btn(k,icon(symbol,17)+label,'')).join('');
   drawPage();
   renderPanels();
@@ -3546,6 +3382,18 @@ function clock() {
   if (Date.now()+offsetMs>=session.reset && !failures) nextPoll=0;
 }
 
+function helpView(){
+  const h=copy.help;
+  const paragraph=(template,values)=>'<p class="prose">'+esc(words(template,values))+'</p>';
+  return '<h3>'+timing(game).firstYear+' – '+timing(game).lastYear+' · Wessex</h3>'+
+    paragraph(h.goal,timing(game))+paragraph(h.clock,{turns:windowSize(game),hours:timing(game).windowHours})+
+    paragraph(game.hp?h.steward:h.classic,{first:raidsConfig.firstTurn})+
+    paragraph(h.actions,{strikes:timing(game).strikeLimit,actions:timing(game).actions})+
+    (game.academy?paragraph(h.research):'')+paragraph(h.court)+
+    '<p>'+jump('stock',copy.ui.voorraad)+' · '+jump('book',copy.ui.kennis)+' · '+jump('buildings',copy.ui.gebouwen)+' · '+jump('bonus',copy.ui.aanHetHof)+'</p>'+
+    paragraph(h.map)+button('online',copy.ui.onlineSpelen);
+}
+
 function show(k,i=0,keep=false) {
   pause();
   const scroll=keep?$('content').scrollTop:0;
@@ -3555,10 +3403,10 @@ function show(k,i=0,keep=false) {
     research:()=>researchDetail(i),detail:()=>detail(i),
     online:lobbyView,codes:codeView,settings:settingsView,account:profileView,
     friends,restore:restoreView,
-    help:()=>'<h3>1050 – 1300 · Wessex</h3><p>Bereik als eerste 100 aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na 200 beurten wint de hoogste score.</p><p>De host start het spel vanuit de lobby. Online heb je '+windowSize(game)+' beurten per acht uur. '+(game.hp?'De rentmeester rondt ongebruikte beurten af. Handel is apart begrensd. Hof en inhuur blijven handmatig. Rovers komen vanaf beurt 6. Open het schild voor de regels.':'Ongebruikte beurten vervallen.')+' Na vijf tijdvakken achter elkaar zonder afgeronde beurt word je verwijderd. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag '+rules.actions+' acties doen, zoals bouwen, onderzoeken of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. Overlaten telt ook als afgeronde beurt en laat de rentmeester een keuze maken.</p><p>'+(game.academy?'Per dorp kun je één onderwerp tegelijk onderzoeken. Je betaalt bij de start. Elke afgeronde beurt telt mee, ook bij afwezigheid.</p><p>':'')+'Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort. Bekijk je '+jump('stock','voorraad')+' of ga naar '+jump('book','Kennis')+', '+jump('buildings','Gebouwen')+' of '+jump('bonus','Aan het hof')+'. Sleep en zoom op de kaart.</p>'+button('online','Online spelen')
+    help:helpView
   };
   const badge=({research:'book',detail:'build',friends:'people',settings:'settings',help:'help',online:'people'})[k];
-  $('heading').innerHTML='<h2>'+(badge?icon(badge,19)+' ':'')+(k==='friends'&&inLobby()?'Lobby':titles[k])+'</h2>'+ib('close','close','Sluiten','round');
+  $('heading').innerHTML='<h2>'+(badge?icon(badge,19)+' ':'')+(k==='friends'&&inLobby()?copy.ui.lobby:titles[k])+'</h2>'+ib('close','close',copy.ui.sluiten,'round');
   $('content').innerHTML='<p id="alert" role="status"></p>'+render[k]();
   if (!$('panel').open) $('panel').showModal();
   $('content').scrollTop=scroll;
@@ -3596,7 +3444,7 @@ async function action(op,id,target) {
   if (op==='next' && auto) return pause();
   if (op==='auto') {
     if (auto) return pause();
-    auto=setInterval(()=>simulate(1),450);
+    auto=setInterval(()=>simulate(1),pace.simulationMs);
     return paint();
   }
   pause();
@@ -3611,18 +3459,18 @@ async function action(op,id,target) {
   if (op==='prepare') return command({op,name:$('prepName').value.trim(),seal:Number($('prepSeal').value)});
   if (op==='local') { closeView();return local() }
   if (op==='reset') {
-    if (!confirm('Je lokale dorp opnieuw beginnen?')) return;
+    if (!confirm(copy.ui.jeLokaleDorpOpnieuwBeginnen)) return;
     const seal=Number($('seal').value);
     closeView();
     return local(true,seal);
   }
   if (op==='ten'||op==='finish') {
     closeView();
-    return simulate(op==='ten'?10:200);
+    return simulate(op==='ten'?10:timing(game).turns);
   }
   if (op==='copy') {
     await navigator.clipboard.writeText(id?credentials.key:credentials.room);
-    return report(id?'Privécode gekopieerd. Bewaar deze veilig.':'Wereldcode gekopieerd.');
+    return report(id?copy.ui.privecodeGekopieerdBewaarDezeVeilig:copy.ui.wereldcodeGekopieerd);
   }
   if (op==='reveal') {
     const field=$('privateCode');

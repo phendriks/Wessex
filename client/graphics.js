@@ -27,7 +27,7 @@ function art(i,cls=''){return `<span class="art ${cls}" style="background-positi
 const fmt=x=>Number(x.toFixed(2)).toLocaleString('nl-NL');
 const sign=x=>x>0?'+'+fmt(x):fmt(x);
 const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
-function btn(action,label,cls='primary',disable=false,title=''){return `<button type="button" class="${cls}" data-do="${action}" ${disable?'disabled':''} ${title?`title="${title}" aria-label="${title}"`:''}>${label}</button>`}
+function btn(action,label,cls='primary',disable=false,title=''){return `<button type="button" class="${cls}" data-do="${action}" ${disable?'disabled':''} ${title?`title="${esc(title)}" aria-label="${esc(title)}"`:''}>${label}</button>`}
 const ib=(cmd,g,title,cls='')=>btn(cmd,icon(g),cls,false,title);
 
 const colors=['#864e29','#99552b','#426b47','#526279','#996725'];
@@ -61,7 +61,7 @@ const pictos=[
 'M2 14V8M6 12V4M14 12V4M18 14V8M4 4H16M6 17V14M14 17V14'
 ];
 const cat=i=>i<5?0:i<10?1:i<15?2:i<19?3:4;
-function glyph(i){return `<svg class="glyph" viewBox="0 0 20 20" fill="none" stroke="${colors[cat(i)]}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${pictos[i]}"/></svg>`}
+function glyph(i){return `<svg class="glyph" viewBox="0 0 20 20" fill="none" stroke="${colors[cat(i)]}" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${pictos[i]||pictos[0]}"/></svg>`}
 pictos.push('M2 9H18L15 16H5ZM5 6L10 3L15 6','M4 17V9L8 4H12L16 9V17ZM8 17V13L10 10L12 13V17','M3 16H17M6 16V7H14V16M4 7V4H16V7Z','M2 14L8 5L12 11L15 8L19 14ZM3 17H17','M3 8L5 3H15L17 8ZM5 9V17H15V9M5 13H15','M3 7L10 2L17 7ZM5 7V17H15V7M5 12H15M10 7V10');
 function tile(row,col){return `<span class="town" style="background-position:${col*20}% ${row*25}%" aria-hidden="true"></span>`}
 function town(n,id=me){return tile(id%3,n)}
@@ -73,8 +73,8 @@ function where(x,y){return 'left:'+x*scale+'px;top:'+y*scale+'px'}
 // Fixed offsets per slot and building type keep existing buildings in place.
 function district(id){
  const rng=stream(164+id*9581),plots=[];
- for(let i=0;i<20;i++){
-  const angle=((i*7+id*3)%20+rng()*.23)*2*Math.PI/20,r=60+rng()*10;
+ for(let i=0;i<buildings.length;i++){
+  const angle=((i*7+id*3)%20+rng()*.23)*2*Math.PI/20,r=(i<20?60:43)+rng()*10;
   plots.push([Math.cos(angle)*r,Math.sin(angle)*r])
  }
  return plots
@@ -93,7 +93,7 @@ function mapDraw(){
   const r=villageRadius(s,n);
   const limit=territory(s.id,all);
   regions.push(boundary(s.id,x,y,r,limit,world.seed,scale));
-  const title=esc(s.name)+' · '+stages[n]+(s.pop?' · '+s.pop+' bewoners':'');
+  const title=esc(s.name)+' · '+esc(stages[n])+(s.pop?' · '+s.pop+' bewoners':'');
   pins+=`<button class="pin ${mine?'mine':'neighbour'}" data-do="${mine?'village':solo?'buildings':'friends'}" style="${where(x,y)};--size:${Math.max(scale<.155?14:20,32*scale)}px" title="${title}" aria-label="${title}">${town(n,s.id)}<span class="label"><strong>${esc(s.name)}</strong></span></button>`;
   if(scale>=.72){
    let plots=district(s.id);
@@ -104,7 +104,7 @@ function mapDraw(){
     const reach=limit(a/radius,b/radius,r)*.67;
     a*=reach/radius;
     b*=reach/radius;
-    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'buildings':'friends'}" title="${v?benefit(i,v):buildings[i].name+' · puin'}" style="${where(x+a,y+b)};--size:${20*scale}px">${v?buildingArt(i):rubbleArt()}${battery(s.hp?.[i])}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
+    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'buildings':'friends'}" title="${esc(v?benefit(i,v):buildings[i].name+' · puin')}" style="${where(x+a,y+b)};--size:${20*scale}px">${v?buildingArt(i):rubbleArt()}${battery(s.hp?.[i])}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
    })
   }
   if(scale>=.72)[[-94,-22],[96,12],[39,-86],[-47,82]].forEach(([a,b],i)=>{
@@ -113,7 +113,7 @@ function mapDraw(){
     const reach=limit(a/length,b/length,r)*.82;
     a*=reach/length;
     b*=reach/length;
-    pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="${mine?'detail:'+id:solo?'buildings':'friends'}" title="${benefit(id,s.level[id])}">${art(i+2)}</button>`
+    pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="${mine?'detail:'+id:solo?'buildings':'friends'}" title="${esc(benefit(id,s.level[id]))}">${art(i+2)}</button>`
   });
  }
  $('pins').classList.toggle('distant',scale<.46);

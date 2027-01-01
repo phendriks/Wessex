@@ -1,13 +1,13 @@
-import { rules } from './catalog.mjs';
+import { copy, rules } from './catalog.mjs';
 import { record, population, turnNumber } from './economy.mjs';
 
 // Each milestone can be earned once per village, even across device changes.
 export const milestones = [
-  { key:'artist', title:'Een kunstenaar bezoekt het dorp', need:'De eerste burger', ready:s=>s.people[1]>0 },
-  { key:'hunt', title:'Een edele leidt de jacht', need:'Jachthut II en 10 inwoners', ready:s=>s.level[4]>=2 && population(s)>=10 },
-  { key:'monk', title:'De eerste monnik komt hier wonen', need:'De eerste monnik', ready:s=>s.people[2]>0 },
-  { key:'lord', title:'De heer neemt zijn intrek', need:'Landhuis I', ready:s=>s.level[16]>0 },
-  { key:'cardinal', title:'Een kardinaal bezoekt de kerk', need:'Kerk en een monnik', ready:s=>s.level[15]>0 && s.people[2]>0 }
+  { key:'artist', title:copy.events.eenKunstenaarBezoektHetDorp, need:copy.events.deEersteBurger, ready:s=>s.people[1]>0 },
+  { key:'hunt', title:copy.events.eenEdeleLeidtDeJacht, need:copy.events.jachthutIiEn10Inwoners, ready:s=>s.level[4]>=2 && population(s)>=10 },
+  { key:'monk', title:copy.events.deEersteMonnikKomtHierWonen, need:copy.events.deEersteMonnik, ready:s=>s.people[2]>0 },
+  { key:'lord', title:copy.events.deHeerNeemtZijnIntrek, need:copy.events.landhuisI, ready:s=>s.level[16]>0 },
+  { key:'cardinal', title:copy.events.eenKardinaalBezoektDeKerk, need:copy.events.kerkEnEenMonnik, ready:s=>s.level[15]>0 && s.people[2]>0 }
 ];
 
 export function pendingMoments(s) {
@@ -44,15 +44,15 @@ function grant(w,s,source,rng) {
   const before=s.stock.slice();
   s.stock[15]+=1;
   if (s.stock[15]>=50) w.sprint=true;
-  record(s,'Voorwerp #'+id+' geplaatst in Dorp · +1 aanzien.',before);
+  record(s,copy.events.voorwerp+id+' geplaatst in Dorp · +1 aanzien.',before);
   return id;
 }
 
 export function unveil(w,s,rng) {
   const event=pendingMoments(s)[0];
-  if (!event) throw Error('Wacht op een bijzonder moment in je dorp.');
+  if (!event) throw Error(copy.ui.wachtOpEenBijzonderMomentIn);
   const id=grant(w,s,event.key,rng);
-  if (!id) throw Error('Je verzameling is compleet.');
+  if (!id) throw Error(copy.events.jeVerzamelingIsCompleet);
   s.moments[event.key]=id;
 }
 

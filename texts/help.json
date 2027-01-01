@@ -1,0 +1,23 @@
+{
+  "goal": "Bereik als eerste {goal} aanzien. Bouw een landhuis om rijkdom en religie te laten meetellen. Na {turns} beurten wint de hoogste score.",
+  "clock": "De host start het spel vanuit de lobby. Online heb je {turns} beurten per {hours} uur.",
+  "steward": "De rentmeester rondt ongebruikte beurten af. Handel is apart begrensd. Hof en inhuur blijven handmatig. Rovers komen vanaf beurt {first}. Open het schild voor de regels.",
+  "classic": "Ongebruikte beurten vervallen.",
+  "actions": "Na {strikes} tijdvakken achter elkaar zonder afgeronde beurt word je verwijderd. Bij het begin van de beurt ontvang je automatisch je opbrengst. Je mag {actions} acties doen, zoals bouwen, onderzoeken of een bedevaart maken. Kies daarna Volgende beurt. Je kunt ook eerder stoppen. Overlaten telt ook als afgeronde beurt en laat de rentmeester een keuze maken.",
+  "research": "Per dorp kun je één onderwerp tegelijk onderzoeken. Je betaalt bij de start. Elke afgeronde beurt telt mee, ook bij afwezigheid.",
+  "court": "Het hof geeft elke speldag drie kansen, de bouwmeester vanaf tijdperk III. Je dorp blijft bestaan bij voedseltekort.",
+  "map": "Sleep en zoom op de kaart.",
+  "gift": "Ontvang {min} tot {max} hout, steen, graan, gerst of wild vlees.",
+  "raids": "Vanaf beurt {first} kunnen rovers je dorp overvallen. De wachttijd per groep voor een nieuwe inval in hetzelfde dorp is als volgt. {groups}.",
+  "raidTiming": "Een inval begint vóór de opbrengst van je beurt. Bekijk de gevolgen in de kroniek.",
+  "sheriff": "I · Eén sheriff woont in je dorp.\nII · Koop invallen af. Bij afwezigheid betaal je automatisch als je genoeg voorraad hebt.\nIII · Huur rovers in en herken opdrachtgevers.",
+  "journal": "{event}\nBeurt {turn} · {receipt}",
+  "stock": "{name} · {amount}\n{change} per beurt (netto)",
+  "trade": "Je ontvangt {received} {resource} · {fee}% handelskosten, naar beneden afgerond.",
+  "lobby": "Na de start kan niemand meer aansluiten. {turns} beurten per {hours} uur. Na {strikes} lege tijdvakken op rij vervalt je plek.",
+  "collection": "Een intact voorwerp geeft 1 aanzien en {income} per beurt. Schade verlaagt beide. × betekent verloren of gestolen.",
+  "shortage": "Voedseltekort · −{loss}% productie",
+  "growth": "Gevarieerd eten · +{bonus}% groei",
+  "ransom": "Tot {amount} rijkdom. Falen kost 1 aanzien.",
+  "tradeBonus": "Na een ruil ontvangen beide dorpen {wealth} rijkdom en {prestige} aanzien."
+}

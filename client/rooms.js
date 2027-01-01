@@ -9,7 +9,7 @@ function remember() {
     localStorage.setItem('wx:last',credentials.room);
     localStorage.setItem(activeKey,JSON.stringify({room:credentials.room,id:me,name:game.name}));
   } catch {
-    notify('Opslaan in deze browser lukt niet. Bewaar je beide codes apart.');
+    notify(copy.lobby.opslaanInDezeBrowserLuktNiet);
   }
 }
 
@@ -22,9 +22,9 @@ function forget(room) {
 }
 
 function restoreView() {
-  return `<p>Verder spelen op wereld <strong class="hash">${esc(offered.room)}</strong> met dorp <strong>${esc(offered.name)}</strong>?</p>
-    <p>Nee wist ook de privécode op dit apparaat. Bewaar die apart als je later terug wilt.</p>
-    ${btn('continue','Ja')} ${button('forget','Nee')}`;
+  return `<p>${esc(copy.lobby.verderSpelenOpWereld)}<strong class="hash">${esc(offered.room)}</strong> met dorp <strong>${esc(offered.name)}</strong>?</p>
+    <p>${esc(copy.lobby.neeWistOokDePrivecodeOp)}</p>
+    ${btn('continue','Ja')} ${button('forget',copy.lobby.nee)}`;
 }
 
 function readSession() {
@@ -37,7 +37,7 @@ function readSession() {
     show('restore');
   } catch {
     try { localStorage.removeItem(activeKey) } catch {}
-    notify('Gebruik je wereldcode en privécode om verder te spelen.');
+    notify(copy.lobby.gebruikJeWereldcodeEnPrivecodeOm);
   }
 }
 
@@ -50,7 +50,7 @@ function handleFailure(error,room) {
     local();
     show('online');
   }
-  report(error.message || 'Geen verbinding. Probeer het opnieuw.');
+  report(error.message || copy.lobby.geenVerbindingProbeerHetOpnieuw);
 }
 
 async function resumeSaved() {
@@ -81,32 +81,32 @@ function playerRows() {
     const host=!solo && session.host===r.id;
     const kick=!solo && !ended() && session.host===me && r.id!==me;
     return `<div class="playerLine"><div><strong>${esc(r.name)}</strong>${host?' · host':''}${r.id===me?' · jij':''}
-      <small>${inLobby()?'In de lobby':r.pop+' inwoners · beurt '+r.turn+' · '+fmt(r.fame)+' aanzien'}${!solo&&!inLobby()?' · '+r.strikes+'/5 strikes':''}</small></div>
-      ${kick?button('kick:'+r.id,'Verwijderen'):''}</div>`;
+      <small>${inLobby()?copy.lobby.inDeLobby:r.pop+' inwoners · beurt '+r.turn+' · '+fmt(r.fame)+' aanzien'}${!solo&&!inLobby()?' · '+r.strikes+'/'+timing(game).strikeLimit+' strikes':''}</small></div>
+      ${kick?button('kick:'+r.id,copy.lobby.verwijderen):''}</div>`;
   }).join('');
 }
 
 function friends() {
   const winner=solo?game:roster.find(r=>r.id===world.end?.winner);
   const shared=world.end?.leaders?.length>1?world.end.leaders.map(id=>esc(roster.find(r=>r.id===id)?.name)).join(' en '):'';
-  const end=shared?'<h3>Gedeelde winst · '+shared+'</h3>':ended()?'<section><h3>'+esc(winner?.name||'Dorp')+' wint</h3>'+esc(world.end.reason)+'</section>':'';
-  const lobbyPanel=inLobby()?`<section><div class="spread"><b>${session.host===me?'Jij bent de host':'Wachten op de host'}</b>
-    ${session.host===me?btn('start','Start Game'):''}</div>
-    <p>Na de start kan niemand meer aansluiten. ${windowSize(game)} beurten per acht uur. Na vijf lege tijdvakken op rij vervalt je plek.</p>
-    <label>Wereldcode<input readonly value="${esc(credentials.room)}"></label>
-    <small>Deel deze code met je vrienden. Bewaar je privécode voor herstel.</small><br>${button('copy:0','Wereldcode kopiëren')} ${button('codes','Privécode bewaren')}</section>
+  const end=shared?'<h3>Gedeelde winst · '+shared+'</h3>':ended()?'<section><h3>'+esc(winner?.name||copy.ui.dorp)+' wint</h3>'+esc(world.end.reason)+'</section>':'';
+  const lobbyPanel=inLobby()?`<section><div class="spread"><b>${session.host===me?copy.lobby.jijBentDeHost:copy.lobby.wachtenOpDeHost}</b>
+    ${session.host===me?btn('start',copy.lobby.startGame):''}</div>
+    <p class="prose">${esc(words(copy.help.lobby,{turns:windowSize(game),hours:timing(game).windowHours,strikes:timing(game).strikeLimit}))}</p>
+    <label>${esc(copy.lobby.wereldcode)}<input readonly value="${esc(credentials.room)}"></label>
+    <small>${esc(copy.lobby.deelDezeCodeMetJeVrienden)}</small><br>${button('copy:0',copy.lobby.wereldcodeKopieren)} ${button('codes',copy.lobby.privecodeBewaren)}</section>
     <details><summary>Dorp voorbereiden · ${esc(game.name)}</summary>
-    <label>Dorpsnaam<input id="prepName" maxlength="24" value="${esc(game.name)}"></label>
-    <label>Dorpszegel<select id="prepSeal">${options(seals.map((_,i)=>sealLabel(game,i)),game.seal)}</select></label>
-    ${btn('prepare','Dorp opslaan')}</details>`:'';
-  return end+lobbyPanel+(solo?button('online','Online spelen'):inLobby()?'':button('codes','Wereldcode en herstel'))+
+    <label>${esc(copy.lobby.dorpsnaam)}<input id="prepName" maxlength="24" value="${esc(game.name)}"></label>
+    <label>${esc(copy.lobby.dorpszegel)}<select id="prepSeal">${options(seals.map((_,i)=>sealLabel(game,i)),game.seal)}</select></label>
+    ${btn('prepare',copy.lobby.dorpOpslaan)}</details>`:'';
+  return end+lobbyPanel+(solo?button('online',copy.ui.onlineSpelen):inLobby()?'':button('codes',copy.lobby.wereldcodeEnHerstel))+
     '<p>'+world.mods.map(i=>game.academy?modifiers[i-1].replace(' en handelskennis',''):modifiers[i-1]).join(' · ')+'</p>'+
     '<div id="playerList">'+playerRows()+'</div>';
 }
 
 function windowLabel() {
   if (solo || ended()) return '';
-  if (inLobby()) return 'Lobby · '+roster.length+'/20';
+  if (inLobby()) return (copy.lobby.lobby+' ')+roster.length+'/'+rules.maxPlayers;
   const reset=new Date(session.reset);
   const time=reset.toLocaleTimeString('nl-NL',{hour:'2-digit',minute:'2-digit'});
   return balance()+'/'+windowSize(game)+' beurten · '+remainingTime()+' · '+time;
@@ -127,7 +127,7 @@ async function poll() {
     apply(data);
     if (started) {
       closeView();
-      notify('Het spel is gestart. Je eerste beurt staat klaar.');
+      notify(copy.lobby.hetSpelIsGestartJeEerste);
     } else if (view==='friends' && $('playerList') && !ended()) {
       $('playerList').innerHTML=playerRows();
     } else if (['friends','detail','research'].includes(view)) show(view,sub,true);

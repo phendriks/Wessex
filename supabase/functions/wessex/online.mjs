@@ -1,5 +1,5 @@
 import { cancelOrders } from './raids.mjs';
-import { rules, seals } from './catalog.mjs';
+import { timing, windowMs, rules, seals } from './catalog.mjs';
 import { village } from './economy.mjs';
 import { check, finish, integer, beginTurn } from './world.mjs';
 
@@ -49,14 +49,14 @@ export function advance(w,now) {
   let changed=false;
   for (const [id,{s}] of w.players.entries()) {
     const p=s.pace;
-    if (p.removed || s.turn>=rules.turns) continue;
-    const period=Math.floor((now-p.start)/rules.windowMs);
+    if (p.removed || s.turn>=timing(s).turns) continue;
+    const period=Math.floor((now-p.start)/windowMs(s));
     const gap=period-p.period;
     if (gap<=0) continue;
-    p.strikes=Math.min(rules.strikeLimit,p.played?gap-1:p.strikes+gap);
+    p.strikes=Math.min(timing(s).strikeLimit,p.played?gap-1:p.strikes+gap);
     p.period=period;
     p.played=0;
-    if (p.strikes>=rules.strikeLimit) remove(w,id,'idle');
+    if (p.strikes>=timing(s).strikeLimit) remove(w,id,'idle');
     changed=true;
   }
   finish(w);

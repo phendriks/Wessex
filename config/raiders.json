@@ -1,0 +1,63 @@
+{
+  "firstTurn": 6,
+  "gap": [5, 7],
+  "earlyUntil": 152,
+  "earlyPrice": 1.5,
+  "damageChance": 0.32,
+  "casualtyChance": 0.006,
+  "ransom": 90,
+  "loot": [12, 16, 20, 24],
+  "tribute": [16, 22, 28, 34],
+  "groups": [
+    {
+      "id": 0,
+      "name": "Wolf",
+      "base": [340, 215],
+      "cooldownWindows": 3,
+      "canHire": true,
+      "canRaid": true
+    },
+    {
+      "id": 1,
+      "name": "Raaf",
+      "base": [1540, 400],
+      "cooldownWindows": 3,
+      "canHire": true,
+      "canRaid": true
+    },
+    {
+      "id": 2,
+      "name": "Everzwijn",
+      "base": [1830, 710],
+      "cooldownWindows": 3,
+      "canHire": true,
+      "canRaid": true
+    }
+  ],
+  "jobs": [
+    {
+      "id": 0,
+      "name": "Grondstoffen roven",
+      "fee": 10,
+      "chance": 0.85
+    },
+    {
+      "id": 1,
+      "name": "Voorwerp stelen",
+      "fee": 28,
+      "chance": 0.22
+    },
+    {
+      "id": 2,
+      "name": "Inwoner ontvoeren",
+      "fee": 55,
+      "chance": 0.6
+    },
+    {
+      "id": 3,
+      "name": "Inwoner vermoorden",
+      "fee": 30,
+      "chance": 0.25
+    }
+  ]
+}

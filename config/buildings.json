@@ -1,0 +1,761 @@
+[
+  {
+    "id": 0,
+    "name": "Houthakkerskamp",
+    "short": "Houtkamp",
+    "study": 0,
+    "lot": [19, 27],
+    "levels": [
+      {
+        "label": "Kamp",
+        "cost": {},
+        "value": 12,
+        "duration": 0
+      },
+      {
+        "label": "Houtvesterspost",
+        "cost": {
+          "hout": 40,
+          "steen": 20
+        },
+        "value": 22,
+        "duration": 0
+      },
+      {
+        "label": "Houtzagerij",
+        "cost": {
+          "hout": 90,
+          "steen": 60,
+          "smeedijzer": 20
+        },
+        "value": 38,
+        "duration": 0
+      },
+      {
+        "label": "Grote Houtmolen",
+        "cost": {
+          "baksteen": 200,
+          "smeedijzer": 80
+        },
+        "value": 60,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 1,
+    "name": "Steengroeve",
+    "short": "Groeve",
+    "study": 0,
+    "lot": [80, 25],
+    "levels": [
+      {
+        "label": "Oppervlaktegroeve",
+        "cost": {},
+        "value": 10,
+        "duration": 0
+      },
+      {
+        "label": "Steenhouwerij",
+        "cost": {
+          "hout": 45,
+          "steen": 25
+        },
+        "value": 19,
+        "duration": 0
+      },
+      {
+        "label": "Diepe Groeve",
+        "cost": {
+          "hout": 80,
+          "steen": 90,
+          "smeedijzer": 25
+        },
+        "value": 33,
+        "duration": 0
+      },
+      {
+        "label": "Meestergroeve",
+        "cost": {
+          "baksteen": 180,
+          "smeedijzer": 90
+        },
+        "value": 52,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Akkers",
+    "short": "Akkers",
+    "study": 1,
+    "lot": [27, 71],
+    "levels": [
+      {
+        "label": "Kleine Akkers",
+        "cost": {
+          "hout": 25,
+          "steen": 15
+        },
+        "value": [8, 6],
+        "duration": 0
+      },
+      {
+        "label": "Ploegland",
+        "cost": {
+          "hout": 60,
+          "steen": 40
+        },
+        "value": [15, 12],
+        "duration": 0
+      },
+      {
+        "label": "Drieslagstelsel",
+        "cost": {
+          "hout": 120,
+          "steen": 80,
+          "smeedijzer": 30
+        },
+        "value": [26, 20],
+        "duration": 0
+      },
+      {
+        "label": "Graanschuur-landgoed",
+        "cost": {
+          "baksteen": 220,
+          "smeedijzer": 70
+        },
+        "value": [42, 34],
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Boerenhoeve",
+    "short": "Hoeve",
+    "study": 1,
+    "lot": [40, 51],
+    "levels": [
+      {
+        "label": "Boerenhut",
+        "cost": {
+          "hout": 30,
+          "steen": 20,
+          "graan": 15
+        },
+        "value": 5,
+        "duration": 0
+      },
+      {
+        "label": "Boerderij",
+        "cost": {
+          "hout": 65,
+          "steen": 45,
+          "graan": 35
+        },
+        "value": 12,
+        "duration": 0
+      },
+      {
+        "label": "Grote Hoeve",
+        "cost": {
+          "hout": 110,
+          "graan": 60,
+          "baksteen": 80
+        },
+        "value": 22,
+        "duration": 0
+      },
+      {
+        "label": "Heerenboerderij",
+        "cost": {
+          "graan": 100,
+          "baksteen": 180,
+          "smeedijzer": 50
+        },
+        "value": 35,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Jachthut",
+    "short": "Jachthut",
+    "study": 2,
+    "lot": [10, 54],
+    "levels": [
+      {
+        "label": "Jachtkamp",
+        "cost": {
+          "hout": 40,
+          "steen": 20
+        },
+        "value": 7,
+        "duration": 0
+      },
+      {
+        "label": "Jachthuis",
+        "cost": {
+          "hout": 85,
+          "steen": 50,
+          "graan": 20
+        },
+        "value": 14,
+        "duration": 0
+      },
+      {
+        "label": "Koninklijk Jachtslot",
+        "cost": {
+          "hout": 140,
+          "baksteen": 90,
+          "smeedijzer": 40
+        },
+        "value": 24,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Burgerhuis",
+    "short": "Burgerhuis",
+    "study": 3,
+    "lot": [55, 69],
+    "levels": [
+      {
+        "label": "Vakwerkhuis",
+        "cost": {
+          "hout": 45,
+          "steen": 30,
+          "graan": 20
+        },
+        "value": 5,
+        "duration": 0
+      },
+      {
+        "label": "Stenen Stadshuis",
+        "cost": {
+          "hout": 80,
+          "vlees": 40,
+          "baksteen": 70
+        },
+        "value": 14,
+        "duration": 0
+      },
+      {
+        "label": "Patriciërswoning",
+        "cost": {
+          "baksteen": 160,
+          "linnen": 30,
+          "smeedijzer": 60
+        },
+        "value": 25,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Diepe Mijn",
+    "short": "Mijn",
+    "study": 4,
+    "lot": [91, 48],
+    "levels": [
+      {
+        "label": "Mijnschacht",
+        "cost": {
+          "hout": 80,
+          "steen": 60,
+          "vlees": 20
+        },
+        "value": [4, 3, 2],
+        "duration": 0
+      },
+      {
+        "label": "Versterkte Mijn",
+        "cost": {
+          "hout": 150,
+          "steen": 110,
+          "baksteen": 50
+        },
+        "value": [8, 6, 4],
+        "duration": 0
+      },
+      {
+        "label": "Diepe Schacht",
+        "cost": {
+          "baksteen": 250,
+          "brons": 40,
+          "smeedijzer": 90
+        },
+        "value": [14, 11, 8],
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 7,
+    "name": "Kleiput",
+    "short": "Kleiput",
+    "study": 5,
+    "lot": [69, 78],
+    "levels": [
+      {
+        "label": "Kleigroeve",
+        "cost": {
+          "hout": 60,
+          "steen": 40,
+          "graan": 30
+        },
+        "value": 10,
+        "duration": 0
+      },
+      {
+        "label": "Oeverafgraving",
+        "cost": {
+          "hout": 110,
+          "steen": 80,
+          "graan": 50
+        },
+        "value": 19,
+        "duration": 0
+      },
+      {
+        "label": "Grote Kleiwinning",
+        "cost": {
+          "hout": 160,
+          "baksteen": 120,
+          "smeedijzer": 40
+        },
+        "value": 32,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 8,
+    "name": "Steenbakkerij",
+    "short": "Bakoven",
+    "study": 6,
+    "lot": [79, 57],
+    "levels": [
+      {
+        "label": "Veldoven",
+        "cost": {
+          "hout": 100,
+          "steen": 80,
+          "klei": 40
+        },
+        "value": 5,
+        "duration": 0
+      },
+      {
+        "label": "Steenoven",
+        "cost": {
+          "hout": 160,
+          "steen": 120,
+          "klei": 90
+        },
+        "value": 10,
+        "duration": 0
+      },
+      {
+        "label": "Ringoven",
+        "cost": {
+          "klei": 150,
+          "baksteen": 220,
+          "smeedijzer": 70
+        },
+        "value": 18,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 9,
+    "name": "Schapenweide en vlasakker",
+    "short": "Weide",
+    "study": 7,
+    "lot": [13, 83],
+    "levels": [
+      {
+        "label": "Weide & weefgetouw",
+        "cost": {
+          "hout": 120,
+          "steen": 50,
+          "graan": 60
+        },
+        "value": 4,
+        "duration": 0
+      },
+      {
+        "label": "Weverij",
+        "cost": {
+          "hout": 180,
+          "gerst": 80,
+          "baksteen": 90
+        },
+        "value": 8,
+        "duration": 0
+      },
+      {
+        "label": "Lakenhal",
+        "cost": {
+          "baksteen": 240,
+          "brons": 40,
+          "smeedijzer": 60
+        },
+        "value": 14,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 10,
+    "name": "Handelspost",
+    "short": "Handelspost",
+    "study": 8,
+    "lot": [54, 48],
+    "levels": [
+      {
+        "label": "Marktkraam",
+        "cost": {
+          "hout": 100,
+          "steen": 100,
+          "gerst": 50
+        },
+        "value": 15,
+        "duration": 0
+      },
+      {
+        "label": "Handelshuis",
+        "cost": {
+          "baksteen": 180,
+          "linnen": 40,
+          "smeedijzer": 60
+        },
+        "value": 35,
+        "duration": 0
+      },
+      {
+        "label": "Gildehuis der kooplieden",
+        "cost": {
+          "baksteen": 300,
+          "brons": 80,
+          "smeedijzer": 120
+        },
+        "value": 60,
+        "duration": 0
+      },
+      {
+        "label": "Jaarmarkt",
+        "cost": {
+          "baksteen": 450,
+          "brons": 100,
+          "smeedijzer": 160,
+          "rijkdom": 100
+        },
+        "value": 75,
+        "requiresStudy": 14,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 11,
+    "name": "Kleine kapel",
+    "short": "Kapel",
+    "study": 9,
+    "lot": [40, 23],
+    "levels": [
+      {
+        "label": "Houten Kapel",
+        "cost": {
+          "hout": 120,
+          "steen": 150,
+          "baksteen": 40
+        },
+        "value": 1,
+        "duration": 0
+      },
+      {
+        "label": "Stenen Dorpskapel",
+        "cost": {
+          "baksteen": 200,
+          "linnen": 30,
+          "smeedijzer": 50
+        },
+        "value": 2.5,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 12,
+    "name": "Bronsgieterij",
+    "short": "Bronsoven",
+    "study": 10,
+    "lot": [66, 36],
+    "levels": [
+      {
+        "label": "Bronsoven",
+        "cost": {
+          "steen": 150,
+          "koper": 40,
+          "baksteen": 80
+        },
+        "value": 3,
+        "duration": 0
+      },
+      {
+        "label": "Klokkengieterij",
+        "cost": {
+          "koper": 90,
+          "tin": 60,
+          "baksteen": 260,
+          "smeedijzer": 100
+        },
+        "value": 7,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 13,
+    "name": "Wolfoven",
+    "short": "Wolfoven",
+    "study": 11,
+    "lot": [88, 82],
+    "levels": [
+      {
+        "label": "Wolfoven",
+        "cost": {
+          "steen": 200,
+          "ijzererts": 50,
+          "baksteen": 120
+        },
+        "value": 4,
+        "duration": 0
+      },
+      {
+        "label": "Watergedreven smelterij",
+        "cost": {
+          "baksteen": 320,
+          "brons": 60,
+          "smeedijzer": 110
+        },
+        "value": 9,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 14,
+    "name": "Pastorie & nonnerie",
+    "short": "Pastorie",
+    "study": 12,
+    "lot": [25, 45],
+    "levels": [
+      {
+        "label": "Kloosterverblijf",
+        "cost": {
+          "hout": 150,
+          "baksteen": 100,
+          "linnen": 20
+        },
+        "value": 4,
+        "duration": 0
+      },
+      {
+        "label": "Abdijcomplex",
+        "cost": {
+          "baksteen": 280,
+          "linnen": 60,
+          "smeedijzer": 90
+        },
+        "value": 10,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 15,
+    "name": "Kerk",
+    "short": "Kerk",
+    "study": 13,
+    "lot": [55, 18],
+    "requiresBuilding": 11,
+    "levels": [
+      {
+        "label": "Parochiekerk",
+        "cost": {
+          "baksteen": 300,
+          "brons": 50,
+          "smeedijzer": 100
+        },
+        "value": 4,
+        "duration": 0,
+        "multiplier": 1.5
+      },
+      {
+        "label": "Kapittelkerk",
+        "cost": {
+          "baksteen": 450,
+          "brons": 100,
+          "smeedijzer": 160,
+          "rijkdom": 200
+        },
+        "value": 7,
+        "duration": 0,
+        "multiplier": 1.8
+      }
+    ]
+  },
+  {
+    "id": 16,
+    "name": "Landhuis van de Heer",
+    "short": "Landhuis",
+    "study": 14,
+    "lot": [42, 84],
+    "levels": [
+      {
+        "label": "Heerenhuis",
+        "cost": {
+          "baksteen": 400,
+          "brons": 80,
+          "smeedijzer": 150,
+          "rijkdom": 100
+        },
+        "value": 1,
+        "duration": 0
+      },
+      {
+        "label": "Kasteel / Burcht",
+        "cost": {
+          "baksteen": 650,
+          "brons": 150,
+          "smeedijzer": 250,
+          "rijkdom": 350
+        },
+        "value": 1.2,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 17,
+    "name": "Kathedraal",
+    "short": "Kathedraal",
+    "study": 15,
+    "lot": [66, 13],
+    "requiresBuilding": 15,
+    "levels": [
+      {
+        "label": "Kathedraal",
+        "cost": {
+          "baksteen": 800,
+          "brons": 200,
+          "smeedijzer": 300,
+          "rijkdom": 500
+        },
+        "value": 12,
+        "duration": 0,
+        "multiplier": 2.5
+      },
+      {
+        "label": "Aartsbisdom Kathedraal",
+        "cost": {
+          "baksteen": 1200,
+          "brons": 350,
+          "smeedijzer": 500,
+          "rijkdom": 1000
+        },
+        "value": 20,
+        "duration": 0,
+        "multiplier": 3.2
+      }
+    ]
+  },
+  {
+    "id": 18,
+    "name": "Gerechtshof",
+    "short": "Gerechtshof",
+    "study": 16,
+    "lot": [15, 11],
+    "levels": [
+      {
+        "label": "Dorpswacht",
+        "cost": {
+          "hout": 65,
+          "steen": 50
+        },
+        "value": 1,
+        "fromTurn": 20,
+        "duration": 0
+      },
+      {
+        "label": "Vierschaar",
+        "cost": {
+          "hout": 90,
+          "baksteen": 45
+        },
+        "value": 2,
+        "fromTurn": 60,
+        "duration": 0
+      },
+      {
+        "label": "Grafelijk hof",
+        "cost": {
+          "baksteen": 90,
+          "smeedijzer": 20,
+          "rijkdom": 30
+        },
+        "value": 3,
+        "fromTurn": 106,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 19,
+    "name": "Rentmeestershuis",
+    "short": "Rentmeester",
+    "study": 17,
+    "lot": [83, 86],
+    "levels": [
+      {
+        "label": "Werf",
+        "cost": {
+          "hout": 75,
+          "steen": 60
+        },
+        "value": 1,
+        "fromTurn": 32,
+        "duration": 0
+      },
+      {
+        "label": "Bouwloods",
+        "cost": {
+          "baksteen": 60,
+          "linnen": 25
+        },
+        "value": 2,
+        "fromTurn": 78,
+        "duration": 0
+      },
+      {
+        "label": "Ambachtshof",
+        "cost": {
+          "baksteen": 120,
+          "smeedijzer": 30
+        },
+        "value": 3,
+        "fromTurn": 125,
+        "duration": 0
+      }
+    ]
+  }
+]

@@ -1,42 +1,43 @@
-import { age, buildings, frontier, health, goods } from './catalog.mjs';
+import { timing, copy, raidsConfig, age, buildings, frontier, health, goods } from './catalog.mjs';
 import { record, turnNumber, canPay } from './economy.mjs';
 import { damage, notice } from './maintenance.mjs';
 
 const pickOne=(list,rng)=>list[Math.floor(rng()*list.length)];
 const acting=p=>!p.s.pace?.removed;
-export const raidPeriod=s=>s.pace?.period??Math.floor(s.turn/frontier.turns);
+export const raidPeriod=s=>s.pace?.period??Math.floor(s.turn/timing(s).turnsPerWindow);
 export const unresolved=s=>s.raids?.find(o=>o.active);
 export const occupied=s=>!!unresolved(s);
-export const hirePrice=(s,k)=>Math.ceil(frontier.fees[k]*(turnNumber(s)<152?1.5:1)*(2-health(s,18)));
+export const hirePrice=(s,k)=>Math.ceil(frontier.fees[k]*(turnNumber(s)<raidsConfig.earlyUntil?raidsConfig.earlyPrice:1)*(2-health(s,18)));
 export function tribute(s) {
-  const wood=Math.ceil(frontier.buying[age(s.turn+1)]*(2-health(s,18)));
+  const wood=Math.ceil(frontier.buying[age(s.turn+1,s)]*(2-health(s,18)));
   return {0:wood,1:Math.ceil(wood/2)};
 }
 
 // A slot is reserved at dispatch. Failed or bought-off arrivals count too.
-function freeGang(w,s,period,rng) {
+function freeGang(w,s,period,rng,role='canHire') {
   const active=w.players.filter(acting);
   const ceiling=Math.ceil(active.length/frontier.gangs.length);
-  const choices=[0,1,2].filter(g=>period-s.visits[g]>=3&&
+  const choices=raidsConfig.groups.filter(group=>group[role]).map(group=>group.id)
+    .filter(g=>period-s.visits[g]>=raidsConfig.groups[g].cooldownWindows&&
     active.filter(p=>p.s.visits[g]===period).length<ceiling);
   return pickOne(choices,rng);
 }
 export function hire(w,me,a,rng) {
   const s=w.players[me].s, target=w.players[a.id], k=a.kind;
   if (!Number.isInteger(k)||k<0||k>3||!Number.isInteger(a.id)||!target||!acting(target)||a.id===me)
-    throw Error('Ongeldig doel of opdracht.');
+    throw Error(copy.raids.ongeldigDoelOfOpdracht);
   const period=raidPeriod(s);
   if (!s.level[18]||s.level[18]<3||s.hired===period||!s.open)
-    throw Error('Inhuur is nu niet beschikbaar.');
+    throw Error(copy.raids.inhuurIsNuNietBeschikbaar);
   const cost=hirePrice(s,k);
-  if (a.cost!==cost||s.stock[13]<cost) throw Error('Controleer de prijs en je rijkdom.');
+  if (a.cost!==cost||s.stock[13]<cost) throw Error(copy.raids.controleerDePrijsEnJeRijkdom);
   const dest=target.s;
-  if (k===1&&!dest.displays.some(d=>!s.history.includes(d.id))) throw Error('Geen geschikt voorwerp.');
+  if (k===1&&!dest.displays.some(d=>!s.history.includes(d.id))) throw Error(copy.raids.geenGeschiktVoorwerp);
   const due=dest.turn+1+Number(dest.open||occupied(dest));
-  if(due>200)throw Error('Dit dorp heeft geen volgende beurt meer.');
-  const arrival=Math.floor((due-1)/frontier.turns);
+  if(due>timing(dest).turns)throw Error(copy.raids.ditDorpHeeftGeenVolgendeBeurt);
+  const arrival=Math.floor((due-1)/timing(dest).turnsPerWindow);
   const gang=freeGang(w,dest,arrival,rng);
-  if (gang===undefined) throw Error('Geen groep beschikbaar voor dit dorp.');
+  if (gang===undefined) throw Error(copy.raids.geenGroepBeschikbaarVoorDitDorp);
   const before=s.stock.slice();
   s.stock[13]-=cost;
   s.hired=period;
@@ -54,7 +55,7 @@ export function cancelOrders(w,id) {
         const sender=w.players[o.from].s;
         const before=sender.stock.slice();
         sender.stock[13]+=o.cost;
-        notice(sender,'Opdracht vervallen','Doel vertrokken. Je inzet is teruggestort.',before);
+        notice(sender,copy.raids.opdrachtVervallen,copy.raids.doelVertrokkenJeInzetIsTeruggestort,before);
       }
       return false;
     });
@@ -79,7 +80,7 @@ function harm(s,rng,messages) {
       s.displays=s.displays.filter(x=>x!==d);
       s.finds=s.finds.filter(x=>x!==d.id);
     }
-    messages.push('Voorwerp #'+d.id+(d.hp?' beschadigd':' definitief verloren'));
+    messages.push(copy.events.voorwerp+d.id+(d.hp?' beschadigd':' definitief verloren'));
   }
 }
 
@@ -89,7 +90,7 @@ function casualty(s,rng,messages) {
   const goal=s.people[id]+s.replacements.filter(x=>x.id===id).length;
   s.people[id]--;
   s.replacements.push({id,goal,due:s.turn+3});
-  messages.push(['Boer','Burger','Monnik','Non'][id]+' omgekomen');
+  messages.push([copy.raids.boer,copy.raids.burger,copy.raids.monnik,copy.raids.non][id]+' omgekomen');
   return true;
 }
 
@@ -97,7 +98,7 @@ function executeJob(s,attacker,k,rng,msg) {
   if(attacker&&rng()>=frontier.chances[k])return false;
   if(k===0) {
     const pool=[0,1,2,3,4,8,10].filter(i=>s.stock[i]>=1);
-    let remaining=frontier.loot[age(s.turn+1)];
+    let remaining=frontier.loot[age(s.turn+1,s)];
     while(pool.length&&remaining){
       const i=pool.splice(Math.floor(rng()*pool.length),1)[0];
       const n=Math.min(remaining,Math.floor(s.stock[i]));
@@ -107,7 +108,7 @@ function executeJob(s,attacker,k,rng,msg) {
     }
     if(attacker&&!msg.length)return false;
     harm(s,rng,msg);
-    if(!attacker&&rng()<.006)casualty(s,rng,msg);
+    if(!attacker&&rng()<raidsConfig.casualtyChance)casualty(s,rng,msg);
     return true;
   }
   if(k===1){
@@ -118,13 +119,13 @@ function executeJob(s,attacker,k,rng,msg) {
     attacker.history.push(d.id);attacker.finds.push(d.id);
     const spots=Array.from({length:99},(_,i)=>i).filter(i=>!attacker.displays.some(x=>x.spot===i));
     attacker.displays.push({...d,source:'roof',turn:turnNumber(attacker),hit:-2,spot:pickOne(spots.slice(0,10),rng)});
-    msg.push('Voorwerp #'+d.id+' gestolen');
+    msg.push(copy.events.voorwerp+d.id+' gestolen');
     return true;
   }
   if(k===2){
-    const amount=Math.min(90,s.stock[13]);
+    const amount=Math.min(raidsConfig.ransom,s.stock[13]);
     s.stock[13]-=amount;attacker.stock[13]+=amount;
-    msg.push('Losgeld '+Number(amount.toFixed(2))+' rijkdom');
+    msg.push((copy.raids.losgeld+' ')+Number(amount.toFixed(2))+' rijkdom');
     return true;
   }
   return casualty(s,rng,msg);
@@ -133,10 +134,10 @@ function executeJob(s,attacker,k,rng,msg) {
 // The attacker ID never leaves the server in a defending player's queue.
 export function settle(w,s,choice,rng){
   const o=unresolved(s);
-  if(!o||o.id!==choice.id)throw Error('Deze aanval is al afgehandeld.');
+  if(!o||o.id!==choice.id)throw Error(copy.raids.dezeAanvalIsAlAfgehandeld);
   const asker=o.from==null?null:w.players[o.from].s;
   const price=tribute(s),able=s.level[18]>=2&&canPay(s,price);
-  if(choice.pay===true&&!able)throw Error('Afkopen is niet mogelijk.');
+  if(choice.pay===true&&!able)throw Error(copy.raids.afkopenIsNietMogelijk);
   const before=s.stock.slice(), paidBy=asker?.stock.slice();
   const paid=able&&choice.pay!==false;
   const msg=[];
@@ -146,10 +147,10 @@ export function settle(w,s,choice,rng){
   }
   const ok=!paid&&executeJob(s,asker,o.k,rng,msg);
   if(!ok&&!paid&&asker&&o.k>=2)asker.stock[15]-=1;
-  const outcome=paid?'Afgekocht':ok?'Inval geslaagd':'Inval mislukt';
+  const outcome=paid?copy.raids.afgekocht:ok?copy.raids.invalGeslaagd:copy.raids.invalMislukt;
   const label=frontier.gangs[o.gang]+' · '+frontier.jobs[o.k];
-  notice(s,outcome,label+(o.by?' · '+o.by:'')+' · '+(msg.join(', ')||'Geen buit.'),before);
-  if(asker)notice(asker,outcome,s.name+' · '+label+' · '+(ok?(o.k===0?'Helft ontvangen. ':'')+msg.join(', '):!paid&&o.k>=2?'−1 aanzien':'Geen beloning'),paidBy);
+  notice(s,outcome,label+(o.by?' · '+o.by:'')+' · '+(msg.join(', ')||copy.raids.geenBuit),before);
+  if(asker)notice(asker,outcome,s.name+' · '+label+' · '+(ok?(o.k===0?(copy.raids.helftOntvangen+' '):'')+msg.join(', '):!paid&&o.k>=2?'−1 aanzien':copy.raids.geenBeloning),paidBy);
   s.raids=s.raids.filter(x=>x!==o);
   if(asker?.stock[15]>=50)w.sprint=true;
 }
@@ -157,14 +158,15 @@ export function settle(w,s,choice,rng){
 export function arrivals(w,s,rng){
   const period=raidPeriod(s);
   const due=s.raids.filter(o=>o.due<=s.turn+1);
-  if(s.turn+1>=s.nextRaid&&s.nextRaid<=200){
-    const gang=due.length?undefined:freeGang(w,s,period,rng);
+  if(s.turn+1>=s.nextRaid&&s.nextRaid<=timing(s).turns){
+    const gang=due.length?undefined:freeGang(w,s,period,rng,'canRaid');
     if(gang!==undefined){
       s.visits[gang]=period;
       const o={id:'n-'+period,period,gang,k:0,from:null,due:s.nextRaid};
       s.raids.push(o);due.push(o);
     }
-    if(due.length)s.nextRaid+=5+Math.floor(rng()*3);
+    const [min,max]=raidsConfig.gap;
+    if(due.length)s.nextRaid+=min+Math.floor(rng()*(max-min+1));
   }
   if(due.length&&s.raidGuide==='waiting')s.raidGuide='pending';
   for(const o of due){

@@ -5,18 +5,19 @@ const visibleStudies=()=>studies.slice(0,studyCount(game));
 const marketBlocked=()=>ended()||!game.open||!tradeLeft(game)||occupied(game);
 const canTrade=()=>game.level[10]>0;
 let page='village';
-const compactNames=['Houtkamp','Groeve','Akkers','Hoeve','Jachthut','Burgerhuis','Mijn','Kleiput','Bakoven','Weide','Handelspost','Kapel','Bronsoven','Wolfoven','Pastorie','Kerk','Landhuis','Kathedraal','Gerechtshof','Rentmeester'];
+const compactNames=buildings.map(b=>b.short||b.name);
 const tip=text=>`data-tip="${esc(text)}" aria-label="${esc(text)}"`;
 const shortage=q=>Object.entries(q.cost).map(([key,n])=>{
   const diff=n-game.stock[key];
   return n+' '+goods[key]+(diff>0?' (nog '+fmt(diff)+')':'');
-}).join(' · ')||'Gratis';
+}).join(' · ')||copy.ui.gratis;
 function reason(q) {
-  return [q.lock,ended()?'Spel afgelopen':!balance()?'Geen beurt beschikbaar':!actionsLeft(game)?'Geen acties meer':''].filter(Boolean).join(' · ');
+  return [q.lock,ended()?copy.ui.spelAfgelopen:!balance()?copy.ui.geenBeurtBeschikbaar:!actionsLeft(game)?copy.ui.geenActiesMeer:''].filter(Boolean).join(' · ');
 }
 
 // The atlas is shared by the map, the building palette and the close-up.
 function buildingArt(id) {
+  if(id>=20)return buildingArt(buildings[id].sprite??5);
   if(id===18)return tile(1,3);
   if(id===19)return tile(2,2);
   const sprite=[2,3,5,1,0,0,4,7,8,10,11,0,0,0,0,0,0,0][id];
@@ -60,7 +61,7 @@ function navigation() {
 // Use a disposable snapshot so consumption, workshops, events and bonuses
 // follow exactly the same order as the next manual turn.
 function netForecast() {
-  if (ended() || turnNumber(game)>=rules.turns) return game.stock.map(()=>0);
+  if (ended() || turnNumber(game)>=timing(game).turns) return game.stock.map(()=>0);
   const projected=structuredClone(game);
   projected.turn=turnNumber(game);
   projected.open=true;
@@ -71,21 +72,21 @@ function netForecast() {
 
 function stockHint(i,amount) {
   const change=amount.toLocaleString('nl-NL',{maximumFractionDigits:2,signDisplay:'always'});
-  return goods[i]+' · '+fmt(game.stock[i])+'\n'+change+' per beurt (netto)';
+  return words(copy.help.stock,{name:goods[i],amount:fmt(game.stock[i]),change});
 }
 
 function statusBar() {
   const forecast=netForecast();
   $('date').classList.toggle('onlineDate',!solo);
-  $('date').innerHTML=`<h1>${Math.floor(year(game.turn))} n.Chr.</h1>
-    <div>${inLobby()?'Voorbereiding':(solo?'Simulatie':'Online')+' · Beurt '+turnNumber(game)+'/200'}</div><small id="clock"></small>`;
+  $('date').innerHTML=`<h1>${Math.floor(year(game.turn,game))} n.Chr.</h1>
+    <div>${inLobby()?copy.ui.voorbereiding:(solo?copy.ui.simulatie:copy.ui.online)+' · Beurt '+turnNumber(game)+'/'+timing(game).turns}</div><small id="clock"></small>`;
   const resources=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
   $('stock').innerHTML=resources.filter(i=>game.stock[i]||[0,1,2,13,14,15].includes(i)).map(i=>{
     const signet=({0:art(2),1:art(3),2:art(5),13:art(6),15:art(8)})[i]||glyph([0,0,0,24,16,23,23,23,26,1,12,6,7,14,28,14][i]);
     return `<span tabindex="0" ${tip(stockHint(i,forecast[i]))}>${signet}<span><small>${goods[i]}</small><b>${fmt(game.stock[i])}</b></span></span>`;
   }).join('');
   $('stock').classList.toggle('many',$('stock').childElementCount>8);
-  $('people').innerHTML=`<button data-do="village" ${tip('Inwoners · '+demand(world,game)+' voedsel per beurt\n'+[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>namesPopulation[i]+' '+n).join(' · '))}>
+  $('people').innerHTML=`<button data-do="village" ${tip((copy.ui.inwoners+' ')+demand(world,game)+' voedsel per beurt\n'+[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>namesPopulation[i]+' '+n).join(' · '))}>
     ${icon('people',20)}<span><small>Inwoners</small><b>${game.pop}</b></span>
     <span class="classes">${[...game.people,...(game.level[18]?[1]:[])].map((n,i)=>`<span>${namesPopulation[i]} <b>${n}</b></span>`).join('')}</span></button>`;
 }
@@ -113,9 +114,9 @@ function buildTile(b,id) {
   const ready=q?.ready&&!unavailable();
   const n=level+Number(!!q);
   const displayed=level||1;
-  const help=[(level&&q?'Verbeter naar ':'')+buildingTitle(id,n),'Opbrengst · '+outputText(id,n),
-    q?'Bouwkosten · '+shortage(q):'Hoogste niveau',
-    'Vereisten · '+requirements(id,n),q?reason(q):''].filter(Boolean).join('\n');
+  const help=[(level&&q?(copy.ui.verbeterNaar+' '):'')+buildingTitle(id,n),(copy.ui.opbrengst+' ')+outputText(id,n),
+    q?(copy.ui.bouwkosten+' ')+shortage(q)+buildTime(id,n):copy.ui.hoogsteNiveau,
+    (copy.ui.vereisten+' ')+requirements(id,n),q?reason(q):''].filter(Boolean).join('\n');
   return `<button class="plot ${level?'built':''} ${ready?'ready':'blocked'}" data-do="${ready?'build':'peek'}:${id}" ${tip(help)}>
     ${buildingArt(id)}${battery(game.hp?.[id])}<small>${compactNames[id]} ${roman[displayed]} - ${b.levels[displayed-1].label}</small>
     ${level?'<b class="rank">'+roman[level]+'</b>':''}
@@ -127,10 +128,10 @@ function studySummary() {
     .filter(x=>x.q&&!x.t.requires.some(key=>!game.learned.includes(key)))
     .sort((a,b)=>Number(b.q.ready)-Number(a.q.ready)||a.id-b.id).slice(0,3);
   const known=game.learned.length-1,active=game.academy?.active;
-  return `<div class="railTitle"><h2>${icon('book',18)} Kennis</h2><button data-do="book">${known}/${visibleStudies().length-1} ${icon('arrow',15)}</button></div>
+  return `<div class="railTitle"><h2>${icon('book',18)} ${copy.ui.kennis}</h2><button data-do="book">${known}/${visibleStudies().length-1} ${icon('arrow',15)}</button></div>
     <div class="progress"><i style="width:${100*known/(visibleStudies().length-1)}%"></i></div>
     <div class="research">${active?researchProgress():focus.map(({t,id,q})=>`<button data-do="book:${id}" ${tip(t.name+'\n'+shortage(q)+'\n'+reason(q))}>
-    ${glyph(id)}<span>${t.name}</span><small>${q.lock?'Tijdperk '+roman[t.era+1]:q.ready&&!unavailable()?'Klaar':'Bekijken'}</small></button>`).join('')||'Alle kennis ontdekt'}</div>`;
+    ${glyph(id)}<span>${t.name}</span><small>${q.lock?(copy.ui.tijdperk+' ')+roman[t.era+1]:q.ready&&!unavailable()?copy.ui.klaar:copy.ui.bekijken}</small></button>`).join('')||copy.ui.alleKennisOntdekt}</div>`;
 }
 function sidebar(){
   return `<section id="buildingList" tabindex="-1" aria-label="Gebouwen">
@@ -145,8 +146,8 @@ function drawLeftRail(same=true){
   if(!canTrade())railState.tradeOpen=false;
   const trade=railState.tradeOpen;
   $('studySummary').innerHTML=studySummary();
-  $('leftTabs').innerHTML=railTab('buildings',icon('build',15)+' Gebouwen',!trade)+
-    (canTrade()?railTab('trade',icon('trade',15)+' Handel',trade):'');
+  $('leftTabs').innerHTML=railTab('buildings',icon('build',15)+' '+copy.ui.gebouwen,!trade)+
+    (canTrade()?railTab('trade',icon('trade',15)+' '+copy.ui.handel,trade):'');
   $('buildPane').hidden=trade;
   if(!trade)$('buildPane').innerHTML=sidebar();
   drawTrade(same);
@@ -154,8 +155,8 @@ function drawLeftRail(same=true){
 function drawCouncil(){
   const right=railState.right,box=$('councilBody');
   const top=box.dataset.tab===right?box.scrollTop:0;
-  $('rightTabs').innerHTML=railTab('bonus',icon('crown',15)+' Aan het hof',right==='bonus')+
-    (game.hp?railTab('sheriff',icon('shield',15)+' Rovers',right==='sheriff'):'');
+  $('rightTabs').innerHTML=railTab('bonus',icon('crown',15)+' '+copy.ui.aanHetHof,right==='bonus')+
+    (game.hp?railTab('sheriff',icon('shield',15)+' '+copy.ui.rovers,right==='sheriff'):'');
   box.dataset.tab=right;
   $('council').classList.toggle('expanded',railState.mobileOpen);
   box.innerHTML=right==='bonus'?rewards():sheriffPanel();
@@ -168,8 +169,8 @@ function drawStandings(){
   const visible=railState.expanded?rows:rows.slice(0,rankLimit);
   const rank=$('ranking'), top=$('scores')?.scrollTop||0, left=$('scores')?.scrollLeft||0;
   const expand=rows.length>rankLimit?
-    `<button data-do="toggleRank" aria-controls="scores" aria-expanded="${railState.expanded}">${railState.expanded?'Toon top '+rankLimit:'Toon alle '+rows.length}</button>`:'';
-  rank.innerHTML=`<button class="spread" data-do="friends" title="Spelers bekijken"><strong>Ranglijst</strong><small>Aanzien</small></button>
+    `<button data-do="toggleRank" aria-controls="scores" aria-expanded="${railState.expanded}">${railState.expanded?(copy.ui.toonTop+' ')+rankLimit:(copy.ui.toonAlle+' ')+rows.length}</button>`:'';
+  rank.innerHTML=`<button class="spread" data-do="friends" title="Spelers bekijken"><strong>${esc(copy.ui.ranglijst)}</strong><small>${esc(copy.ui.aanzien)}</small></button>
     <ol id="scores">${visible.map((r,i)=>
     `<li class="${r.id===me?'self':''}"><span>${i+1}</span><span title="${esc(r.name)}">${esc(r.name)}</span><b>${fmt(r.fame)}</b></li>`).join('')}</ol>${expand}`;
   $('scores').scrollTop=top;

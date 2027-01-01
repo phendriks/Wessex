@@ -8,9 +8,9 @@ const toolKeys=['item','estate','relics','guideInfo'];
 const panelState={room:'',open:[],tools:[],pins:[],known:[],target:-1};
 const windowKey=()=>solo?'local-'+world.seed:'online-'+session.room+'-'+me;
 function remainingTime(){
-  if(solo)return 'Lokale simulatie';
+  if(solo)return copy.lobby.lokaleSimulatie;
   const ms=session.reset-Date.now()-offsetMs;
-  if(ms<=0)return 'Vernieuwen…';
+  if(ms<=0)return copy.council.vernieuwen;
   if(ms<60000)return '< 1 min';
   return Math.floor(ms/3600000)+'u '+Math.floor(ms/60000%60)+'m';
 }
@@ -32,14 +32,14 @@ function repairCard(id,item=false){
   const label=item?relics[id-1]:buildingTitle(id,q.n);
   return '<section><h3>'+esc(label)+'</h3><p>Gezondheid '+h*25+'% → '+(q.ruined?100:(h+1)*25)+'%</p>'+
     (item?'':('<p>Na herstel · '+outputText(id,q.n)+'</p>'))+
-    '<p>'+listCost(q.cost)+'</p>'+btn((item?'restoreItem:':'repair:')+id,(q.ruined?'Herbouwen':'Herstellen')+' · 1 actie','primary',unavailable()||!canPay(game,q.cost))+'</section>';
+    '<p>'+listCost(q.cost)+'</p>'+btn((item?'restoreItem:':'repair:')+id,(q.ruined?copy.council.herbouwen:copy.council.herstellen)+' · 1 actie','primary',unavailable()||!canPay(game,q.cost))+'</section>';
 }
 function civicControls(){
-  return '<div class="civic">'+(game.level[19]?button('estate','Automatisch herstel'):'')+'</div>';
+  return '<div class="civic">'+(game.level[19]?button('estate',copy.council.automatischHerstel):'')+'</div>';
 }
 function drawGangs(){
   const [tx,ty]=slots[me];
-  const bases=[[340,215],[1540,400],[1830,710]];
+  const bases=raidsConfig.groups.map(group=>group.base);
   const routes=frontier.gangs.map((name,i)=>{
     const [x,y]=mapPoint(bases[i]);
     const approaching=game.routes?.includes(i)||game.raids.some(o=>o.active&&o.gang===i);
@@ -56,13 +56,13 @@ function sheriffPanel(){
   let html='';
   if(!n){
     const knows=game.learned.includes(16);
-    const reason=game.ruins?.[18]?'Herbouw het '+buildingLink(18)+'.':
-      game.academy?.active?.id===16?'Je onderzoekt '+studyLink(16)+'. Nog '+game.academy.active.left+' beurten.':
-      knows?'Bouw het '+buildingLink(18)+' via '+jump('buildings','Gebouwen')+'.':
-      'Ontwikkel eerst '+studyLink(16)+' in de '+jump('book:16','kennisboom')+'. Bouw daarna het '+buildingLink(18)+'.';
+    const reason=game.ruins?.[18]?(copy.council.herbouwHet+' ')+buildingLink(18)+'.':
+      game.academy?.active?.id===16?(copy.council.jeOnderzoekt+' ')+studyLink(16)+'. Nog '+game.academy.active.left+' beurten.':
+      knows?(copy.council.bouwHet+' ')+buildingLink(18)+' via '+jump('buildings',copy.ui.gebouwen)+'.':
+      (copy.council.ontwikkelEerst+' ')+studyLink(16)+' in de '+jump('book:16','kennisboom')+'. Bouw daarna het '+buildingLink(18)+'.';
     html='<p class="locked">'+icon('lock',14)+' Sheriff nog niet beschikbaar</p><p>'+reason+'</p>';
   }
-  if(n)html+=button('detail:18','Gerechtshof '+roman[n]);
+  if(n)html+=button('detail:18',(copy.council.gerechtshof+' ')+roman[n]);
   if(n&&n<3){
     const q=quote(world,game,'build',18);
     html+='<p>Voor '+(n===1?'afkopen':'inhuren')+' heb je '+buildingLink(18,n+1)+' nodig.'+(q?.lock?' '+esc(q.lock):'')+'</p>';
@@ -70,16 +70,16 @@ function sheriffPanel(){
   if(n>=3&&!solo&&others.length){
     html+='<p>Doel <select aria-label="Doeldorp" id="raidTarget">'+others.map(r=>'<option value="'+r.id+'" '+(panelState.target===r.id?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></p>';
     const spent=game.hired===raidPeriod(game);
-    html+='<small>'+(spent?'Al ingehuurd in dit tijdvak.':'Eén per tijdvak · prijs in rijkdom. Kans na afkoopkeuze.')+'</small>';
+    html+='<small>'+(spent?copy.council.alIngehuurdInDitTijdvak:copy.council.eenPerTijdvakPrijsInRijkdom)+'</small>';
     html+=frontier.jobs.map((name,i)=>btn('order:'+i,name+' · '+Math.round(frontier.chances[i]*100)+'% · '+hirePrice(game,i),'secondary',spent||!game.open||ended()||occupied(game)||game.stock[13]<hirePrice(game,i))).join('');
-  }else if(n>=3)html+='<p>Inhuren vereist een ander online dorp.</p>';
-  return html+jump('guideInfo','Uitleg over overvallen');
+  }else if(n>=3)html+='<p class="prose">'+esc(copy.council.inhurenVereistEenAnderOnlineDorp)+'</p>';
+  return html+jump('guideInfo',copy.council.uitlegOverOvervallen);
 }
 function raidGuide(){
-  return '<p>Vanaf beurt 6 kunnen Wolf, Raaf en Everzwijn je dorp overvallen. Elke groep mag je dorp één keer per 24 uur treffen.</p>'+
-    '<p>Een inval begint vóór de opbrengst van je beurt. Bekijk de gevolgen in de kroniek.</p>'+
+  return '<p>'+words(copy.help.raids,{first:raidsConfig.firstTurn,groups:raidsConfig.groups.map(g=>g.name+' ('+g.cooldownWindows*timing(game).windowHours+' uur)').join(', ')})+'</p>'+
+    '<p class="prose">'+esc(copy.help.raidTiming)+'</p>'+
     '<p>Onderzoek '+studyLink(16)+' en bouw het '+buildingLink(18)+'.</p>'+
-    '<p>I · Eén sheriff woont in je dorp.<br>II · Koop invallen af. Bij afwezigheid betaal je automatisch als je genoeg voorraad hebt.<br>III · Huur rovers in en herken opdrachtgevers.</p>';
+    '<p class="prose">'+esc(copy.help.sheriff)+'</p>';
 }
 function decisionCards(){
   const cards=[];
@@ -90,9 +90,9 @@ function decisionCards(){
     });
   }
   if(game.raidGuide==='pending'){
-    cards.push({key:'intro',title:'Je eerste overval',body:raidGuide()+button('guide','Begrepen')});
+    cards.push({key:'intro',title:copy.council.jeEersteOverval,body:raidGuide()+button('guide',copy.council.begrepen)});
   }else if(panelState.tools.includes('guideInfo')){
-    cards.push({key:'guideInfo',title:'Overvallen',body:raidGuide(),optional:true});
+    cards.push({key:'guideInfo',title:copy.council.overvallen,body:raidGuide(),optional:true});
   }
   if(!game.hp||inLobby() || ended())return cards;
   const attacks=game.raids.filter(o=>o.active);
@@ -100,17 +100,17 @@ function decisionCards(){
     const cost=tribute(game);
     const body='<p>'+esc(frontier.jobs[o.k])+(o.by?' · '+esc(o.by):'')+'</p>'+
       '<p class="raidTime">'+esc(remainingTime())+'</p>'+
-      (i?'<p>Beantwoord eerst de vorige inval.</p>':
-      (game.level[18]>=2?'<p>Afkoop · '+listCost(cost)+'</p><small>Zonder antwoord betaal je als er voldoende voorraad is.</small>'+btn('pay','Afkopen','primary',!canPay(game,cost)):'')+
-      button('allow','Laten doorgaan'));
+      (i?'<p class="prose">'+esc(copy.council.beantwoordEerstDeVorigeInval)+'</p>':
+      (game.level[18]>=2?'<p>Afkoop · '+listCost(cost)+'</p><small>Zonder antwoord betaal je als er voldoende voorraad is.</small>'+btn('pay',copy.ui.afkopen,'primary',!canPay(game,cost)):'')+
+      button('allow',copy.council.latenDoorgaan));
     cards.push({key:'attack'+o.id,title:frontier.gangs[o.gang]+' · inval '+(i+1)+'/'+attacks.length,body});
   });
   const utility=(key,title,body)=>cards.push({key,title,body,optional:true});
   if(panelState.tools.includes('estate')&&game.level[19]){
     const repairs=game.hp.flatMap((h,id)=>h>0&&h<4?[compactNames[id]+' · '+h*25+'%']:[]);
-    utility('estate','Rentmeester','<p>'+Math.floor(game.level[19]*health(game,19))+' herstelpunt(en) per beurt · 25% per punt</p><label><input id="upkeep" type="checkbox" '+(game.upkeep?'checked':'')+'> Automatisch herstellen</label><p>'+esc(repairs.join(' · ')||'Geen beschadigde gebouwen')+'</p><small>Vanaf de volgende beurt. Herbouw puin zelf via '+jump('buildings','Gebouwen')+'.</small>'+button('detail:19','Gebouw bekijken'));
+    utility('estate',copy.council.rentmeester,'<p>'+Math.floor(value(game,19))+' herstelpunt(en) per beurt · 25% per punt</p><label><input id="upkeep" type="checkbox" '+(game.upkeep?'checked':'')+'> Automatisch herstellen</label><p>'+esc(repairs.join(' · ')||copy.council.geenBeschadigdeGebouwen)+'</p><small>Vanaf de volgende beurt. Herbouw puin zelf via '+jump('buildings',copy.ui.gebouwen)+'.</small>'+button('detail:19',copy.council.gebouwBekijken));
   }
-  if(panelState.tools.includes('item')&&panelState.item)utility('item','Voorwerp',repairCard(panelState.item,true)||'Volledig hersteld');
+  if(panelState.tools.includes('item')&&panelState.item)utility('item',copy.council.voorwerp,repairCard(panelState.item,true)||copy.council.volledigHersteld);
   return cards;
 }
 function saveDeck(){
@@ -140,7 +140,7 @@ function renderPanels(){
   p.pins=p.pins.filter(k=>keys.includes(k));
   const first=cards.find(c=>!c.optional&&!old.includes(c.key)&&!p.open.includes(c.key));
   if(first&&(!auto||first.key==='intro')&&!p.open.some(k=>k.startsWith('attack')))p.open.unshift(first.key);
-  if(keys.includes('intro')&&!old.includes('intro')&&auto){clearInterval(auto);auto=null;turnBar();$('controls').querySelector('[data-do=auto]').textContent='Simuleren'}
+  if(keys.includes('intro')&&!old.includes('intro')&&auto){clearInterval(auto);auto=null;turnBar();$('controls').querySelector('[data-do=auto]').textContent=copy.council.simuleren}
   const card=k=>cards.find(c=>c.key===k);
   dock.innerHTML=cards.filter(c=>!p.hidden.includes(c.key)&&!p.open.includes(c.key)).map(c=>
     '<button data-window="open" data-key="'+c.key+'">'+esc(c.title)+'</button>').join('');
@@ -227,7 +227,7 @@ async function panelAction(op,id){
   if(op==='order'){
     const cost=hirePrice(game,id),target=roster.find(r=>r.id===panelState.target);
     const warning=!game.level[16]&&game.stock[13]-cost<250?' Je houdt minder dan 250 rijkdom over voor je landhuis.':'';
-    const effect=['Je krijgt de helft van de buit.','Een voorwerp wisselt van dorp.','Tot 90 rijkdom. Falen kost 1 aanzien.','Eén dode. Falen kost 1 aanzien.'][id];
+    const effect=[copy.council.jeKrijgtDeHelftVanDe,copy.council.eenVoorwerpWisseltVanDorp,words(copy.help.ransom,{amount:raidsConfig.ransom}),copy.council.eenDodeFalenKost1Aanzien][id];
     if(target&&confirm(frontier.jobs[id]+' · '+target.name+' voor '+cost+' rijkdom? '+effect+warning+' De inzet blijft betaald bij falen of afkoop.')){
       await command({op:'hire',id:target.id,kind:id,cost});
     }

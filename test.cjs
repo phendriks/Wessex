@@ -246,7 +246,7 @@ async function test() {
   assert.deepEqual(town.log[0].delta,{0:-40,1:-15});
   assert.equal(city.stock[1],stone+8);
   assert.equal(city.used,1);
-  assert.equal(buildings.length,20);
+  assert(buildings.length>=20);
   await require('./frontier.test.cjs')();
   await require('./research.test.cjs')();
   console.log('OK · herstel, gelijktijdige acties, 20 spelers, klok, ruil en collectie');

@@ -63,3 +63,5 @@ main[data-page=village] #controls{right:calc(var(--side-width) + 32px);bottom:9p
  #studySummary .research{margin:0}
  #studySummary .studyProgress{padding:4px 6px;font-size:11px}
 }
+
+.prose {white-space:pre-line;overflow-wrap:anywhere}
