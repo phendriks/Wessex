@@ -12,7 +12,15 @@ core.push(read('client/territory.mjs').replace(/^export /gm,''));
 const client=['items','cartography','graphics','session','views','dashboard','pages','lobby','turnbar','rooms','panels','app'].map(name=>read('client/'+name+'.js'));
 const code=['"use strict";',...core,...client].join('\n');
 new Function(code);
-const css=read('client/paper.css')+read('client/medieval.css')+read('client/layout.css')+read('client/turnbar.css')+read('client/moments.css')+read('client/rooms.css')+read('client/panels.css')+read('client/desk.css');
+const layout=read('client/paper.css')+read('client/medieval.css')+read('client/layout.css')+read('client/turnbar.css')+read('client/moments.css')+read('client/rooms.css')+read('client/panels.css')+read('client/desk.css');
+// Set theme to null to build with the original appearance.
+const theme='emerald';
+const css=theme
+  ? '@layer base {\n'+layout+'\n}\n'+read('client/'+theme+'.css')
+      .replace('@icons@',()=> 'data:image/svg+xml;base64,'+fs.readFileSync('client/'+theme+'.svg').toString('base64'))
+      .replace('@sky@',()=> 'data:image/png;base64,'+fs.readFileSync('client/horizon.png').toString('base64'))
+      .replace('@logo@',()=> 'data:image/svg+xml;base64,'+fs.readFileSync('client/wessex.svg').toString('base64'))
+  : layout;
 const html=read('client/shell.html').replace('/*STYLE*/',()=>css)
   .replace(/@([\w-]+\.(?:png|jpg))@/g,(_,name)=>{
     const mime=name.endsWith('.jpg')?'jpeg':'png';

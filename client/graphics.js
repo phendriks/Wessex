@@ -22,7 +22,7 @@ const glyphs={
  people:'M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0M2 21v-2a7 6 0 0 1 14 0v2zM17 4q6 4 0 7m1 3q5 1 4 7h-3',
  shield:'M12 2l9 4v6q-1 7-9 10-8-3-9-10V6zM12 3v18'
 };
-function icon(k,n=21){return `<svg class="ico" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`}
+function icon(k,n=21){return `<svg class="ico" data-icon="${k}" width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[k]}"/></svg>`}
 function art(i,cls=''){return `<span class="art ${cls}" style="background-position:${i%3*50}% ${Math.floor(i/3)*50}%"></span>`}
 const fmt=x=>Number(x.toFixed(2)).toLocaleString('nl-NL');
 const sign=x=>x>0?'+'+fmt(x):fmt(x);
