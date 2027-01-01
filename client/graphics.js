@@ -30,22 +30,6 @@ const clamp=(x,a,b)=>Math.max(a,Math.min(x,b));
 function btn(action,label,cls='primary',disable=false,title=''){return `<button type="button" class="${cls}" data-do="${action}" ${disable?'disabled':''} ${title?`title="${title}" aria-label="${title}"`:''}>${label}</button>`}
 const ib=(cmd,g,title,cls='')=>btn(cmd,icon(g),cls,false,title);
 
-// Rejection sampling for a fixed Poisson disk layout. Keep the coast free.
-function stream(seed){return ()=>((seed=seed*16807%2147483647)/2147483647)}
-const plane=[2440,1110],home=[945,505];
-function scatter(){
- let rng=stream(2275),pts=[home];
- for(let k=0;k<20000&&pts.length<20;k++){
-  let x=135+rng()*2170,y=120+rng()*825;
-  if(y>Math.min(945,1170-.205*x)||pts.some(([a,b])=>Math.hypot(a-x,b-y)<254))continue;
-  pts.push([x,y])
- }
- if(pts.length<20)throw Error('Kaart is te klein');
- return pts.sort(([a,b],[x,y])=>Math.hypot(a-home[0],b-home[1])-Math.hypot(x-home[0],y-home[1]))
-}
-const slots=scatter();
-
-
 const colors=['#864e29','#99552b','#426b47','#526279','#996725'];
 // 19 kennisstappen en 13 gebouwen. Het nummer bij een gebouw is het niveau.
 const pictos=[
@@ -106,21 +90,30 @@ function mapDraw(){
  let pins='';
  for(const s of all){
   let [x,y]=slots[s.id],mine=s.id===me,n=s.phase??phase(s);
-  let r=mine?115+n*3:77+n*4;
-  regions.push(boundary(s.id,x,y,r));
+  const r=villageRadius(s,n);
+  const limit=territory(s.id,all);
+  regions.push(boundary(s.id,x,y,r,limit,world.seed,scale));
   const title=esc(s.name)+' · '+stages[n]+(s.pop?' · '+s.pop+' bewoners':'');
-  pins+=`<button class="pin ${mine?'mine':'small'}" data-do="${mine?'village':solo?'atlas':'friends'}" style="${where(x,y)};--size:${Math.max(scale<.4?18:22,(mine?36:29)*scale)}px" title="${title}" aria-label="${title}">${town(n,s.id)}<span class="label"><strong>${esc(s.name)}</strong>${mine?'<small>'+game.pop+'</small>':''}</span></button>`;
+  pins+=`<button class="pin ${mine?'mine':'neighbour'}" data-do="${mine?'village':solo?'atlas':'friends'}" style="${where(x,y)};--size:${Math.max(scale<.4?18:22,32*scale)}px" title="${title}" aria-label="${title}">${town(n,s.id)}<span class="label"><strong>${esc(s.name)}</strong></span></button>`;
   if(scale>=.72){
    let plots=district(s.id);
    s.level.forEach((v,i)=>{
     if(!v)return;
     let [a,b]=plots[i];
-    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'atlas':'friends'}" title="${benefit(i,v)} · niv. ${v}" style="${where(x+a,y+b)};--size:${20*scale}px">${buildingArt(i)}${mine&&v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
+    const radius=Math.hypot(a,b);
+    const reach=limit(a/radius,b/radius,r)*.67;
+    a*=reach/radius;
+    b*=reach/radius;
+    pins+=`<button class="sat" data-do="${mine?'detail:'+i:solo?'atlas':'friends'}" title="${benefit(i,v)}" style="${where(x+a,y+b)};--size:${20*scale}px">${buildingArt(i)}${v>1?'<sup>'+roman[v]+'</sup>':''}</button>`
    })
   }
-  if(mine&&scale>=.72)[[-94,-22],[96,12],[39,-86],[-47,82]].forEach(([a,b],i)=>{
+  if(scale>=.72)[[-94,-22],[96,12],[39,-86],[-47,82]].forEach(([a,b],i)=>{
     const id=[0,1,6,2][i];if(!s.level[id])return;
-    pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="detail:${id}" title="${benefit(id,s.level[id])}">${art(i+2)}</button>`
+    const length=Math.hypot(a,b);
+    const reach=limit(a/length,b/length,r)*.82;
+    a*=reach/length;
+    b*=reach/length;
+    pins+=`<button class="token" style="${where(x+a,y+b)};--res:${17*scale}px" data-do="${mine?'detail:'+id:solo?'atlas':'friends'}" title="${benefit(id,s.level[id])}">${art(i+2)}</button>`
   });
  }
  $('pins').classList.toggle('distant',scale<.76);

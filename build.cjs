@@ -5,10 +5,11 @@ const read=file=>fs.readFileSync(file,'utf8');
 const core=['catalog','economy','moments','world'].map(name=>
   read('supabase/functions/wessex/'+name+'.mjs').replace(/^import .*$/gm,'').replace(/^export /gm,'')
 );
-const client=['items','cartography','graphics','session','views','dashboard','pages','lobby','turnbar','app'].map(name=>read('client/'+name+'.js'));
+core.push(read('client/territory.mjs').replace(/^export /gm,''));
+const client=['items','cartography','graphics','session','views','dashboard','pages','lobby','turnbar','rooms','app'].map(name=>read('client/'+name+'.js'));
 const code=['"use strict";',...core,...client].join('\n');
 new Function(code);
-const css=read('client/paper.css')+read('client/medieval.css')+read('client/layout.css')+read('client/turnbar.css')+read('client/moments.css');
+const css=read('client/paper.css')+read('client/medieval.css')+read('client/layout.css')+read('client/turnbar.css')+read('client/moments.css')+read('client/rooms.css');
 const html=read('client/shell.html').replace('/*STYLE*/',()=>css).replace('/*CODE*/',()=>code)
   .replace(/@([\w-]+\.(?:png|jpg))@/g,(_,name)=>{
     const mime=name.endsWith('.jpg')?'jpeg':'png';

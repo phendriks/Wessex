@@ -1,5 +1,5 @@
 // Identifiers are stable save keys. Append entries instead of reordering them.
-export const rules = { turns: 200, actions: 3, interval: 10800000, bank: 8, goal: 100, maxPlayers: 20, odds: 999999 };
+export const rules = { turns: 200, actions: 3, interval: 10800000, bank: 8, windowMs: 28800000, windowTurns: 4, strikeLimit: 5, goal: 100, maxPlayers: 20, odds: 999999 };
 export const goods = ['Hout','Steen','Graan','Gerst','Wild vlees','IJzererts','Koper','Tin','Klei','Baksteen','Wol/linnen','Brons','Smeedijzer','Rijkdom','Religie','Aanzien'];
 export const seals = [
   'Vruchtbare Rivierdelta · akkers en kleiput, +25% klei en baksteen',

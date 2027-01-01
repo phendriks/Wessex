@@ -53,13 +53,31 @@ function navigation() {
     `<button data-do="${k}" ${k===page?'aria-current="page"':''}>${icon(k,17)}${titles[k]}</button>`).join('');
 }
 
+// Use a disposable snapshot so consumption, workshops, events and bonuses
+// follow exactly the same order as the next manual turn.
+function netForecast() {
+  if (ended() || turnNumber(game)>=rules.turns) return game.stock.map(()=>0);
+  const projected=structuredClone(game);
+  projected.turn=turnNumber(game);
+  projected.open=true;
+  harvest({...world},projected,false);
+  return projected.stock.map((v,i)=>Number((v-game.stock[i]).toFixed(10)));
+}
+
+function stockHint(i,amount) {
+  const change=amount.toLocaleString('nl-NL',{maximumFractionDigits:10,signDisplay:'always'});
+  return goods[i]+' · '+fmt(game.stock[i])+'\n'+change+' per beurt (netto)';
+}
+
 function statusBar() {
+  const forecast=netForecast();
+  $('date').classList.toggle('onlineDate',!solo);
   $('date').innerHTML=`<h1>${Math.floor(year(game.turn))} n.Chr.</h1>
-    <div>${solo?'Simulatie':'Online'} · Beurt ${turnNumber(game)}/200</div><small id="clock"></small>`;
+    <div>${inLobby()?'Voorbereiding':(solo?'Simulatie':'Online')+' · Beurt '+turnNumber(game)+'/200'}</div><small id="clock"></small>`;
   const resources=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
   $('stock').innerHTML=resources.filter(i=>game.stock[i]||[0,1,2,13,14,15].includes(i)).map(i=>{
     const signet=({0:art(2),1:art(3),2:art(5),13:art(6),15:art(8)})[i]||glyph([0,0,0,24,16,23,23,23,26,1,12,6,7,14,28,14][i]);
-    return `<span tabindex="0" ${tip(goods[i]+' · '+fmt(game.stock[i]))}>${signet}<span><small>${goods[i]}</small><b>${fmt(game.stock[i])}</b></span></span>`;
+    return `<span tabindex="0" ${tip(stockHint(i,forecast[i]))}>${signet}<span><small>${goods[i]}</small><b>${fmt(game.stock[i])}</b></span></span>`;
   }).join('');
   $('stock').classList.toggle('many',$('stock').childElementCount>8);
   $('people').innerHTML=`<button data-do="village" ${tip('Inwoners · '+demand(world,game)+' voedsel per beurt\n'+game.people.map((n,i)=>namesPopulation[i]+' '+n).join(' · '))}>
@@ -75,12 +93,13 @@ function inspectStock() {
 function buildTile(b,id) {
   const level=game.level[id], q=quote(world,game,'build',id);
   const ready=q?.ready&&!unavailable();
-  const next=level?'Verbeteren naar ':'Bouwen op niveau ';
-  const label=b.name+(level?' '+roman[level]:' · Nog niet gebouwd');
-  const help=[label,level?benefit(id,level):'',q?next+roman[level+1]+' · 1 actie':'Hoogste niveau',
-    q?benefit(id,level+1):'',q?shortage(q):'',q?reason(q):''].filter(Boolean).join('\n');
+  const n=level+Number(!!q);
+  const displayed=level||1;
+  const help=[(level&&q?'Verbeter naar ':'')+buildingTitle(id,n),'Opbrengst · '+outputText(id,n),
+    q?'Bouwkosten · '+shortage(q):'Hoogste niveau',
+    'Vereisten · '+requirements(id,n),q?reason(q):''].filter(Boolean).join('\n');
   return `<button class="plot ${level?'built':''} ${ready?'ready':'blocked'}" data-do="${ready?'build':'peek'}:${id}" ${tip(help)}>
-    ${buildingArt(id)}<small>${compactNames[id]}</small>
+    ${buildingArt(id)}<small>${compactNames[id]} ${roman[displayed]} - ${b.levels[displayed-1].label}</small>
     ${level?'<b class="rank">'+roman[level]+'</b>':''}
     ${ready?'<i>+</i>':q?.lock?icon('lock',11):''}</button>`;
 }

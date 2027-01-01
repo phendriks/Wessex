@@ -7,8 +7,8 @@ function settlement() {
     const lv=game.level[id];
     if (!lv) return '';
     const [u,v]=lots[id];
-    return `<button data-do="detail:${id}" class="lot" style="left:${u}%;top:${v}%" ${tip(b.name+' '+roman[lv]+'\n'+benefit(id,lv))}>
-      ${buildingArt(id)}<b class="rank">${roman[lv]}</b><span class="caption">${compactNames[id]}</span></button>`;
+    return `<button data-do="detail:${id}" class="lot" style="left:${u}%;top:${v}%" ${tip(benefit(id,lv))}>
+      ${buildingArt(id)}<b class="rank">${roman[lv]}</b><span class="caption">${compactNames[id]} ${roman[lv]}</span></button>`;
   }).join('');
   return `<div class="villageMap" style="--x:${x/plane[0]*100}%;--y:${y/plane[1]*100}%">
     <svg viewBox="0 0 1000 550" preserveAspectRatio="none" aria-hidden="true">
@@ -105,7 +105,7 @@ function marketView() {
     <small>Een nieuw aanbod vervangt je vorige. Aanbieden of accepteren kost 1 actie.</small>
 
     ${session.offers.length?`<table><thead><tr><th>Dorp</th><th>Biedt</th><th>Vraagt</th><th></th></tr></thead><tbody>
-    ${session.offers.map(o=>`<tr><td>${esc(roster[o.from].name)}</td><td>${o.amount} ${goods[o.give]}</td><td>${o.ask} ${goods[o.want]}</td>
+    ${session.offers.map(o=>`<tr><td>${esc(roster.find(r=>r.id===o.from)?.name)}</td><td>${o.amount} ${goods[o.give]}</td><td>${o.ask} ${goods[o.want]}</td>
       <td>${o.from===me?'Jouw aanbod':`<button data-do="accept:${o.from}" data-offer="${o.id}" class="secondary" ${unavailable()||game.stock[o.want]<o.ask?'disabled':''}>Accepteren</button>`}</td></tr>`).join('')}</tbody></table>`:'<p>Er staan nog geen aanbiedingen open.</p>'}
     <small>Na een ruil ontvangen beide dorpen 5 rijkdom en 0,15 aanzien.</small></section>`;
 }

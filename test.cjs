@@ -6,7 +6,33 @@ const {rules,buildings} = require('./supabase/functions/wessex/catalog.mjs');
 
 const {rollFind,markMoments,pendingMoments}=require('./supabase/functions/wessex/moments.mjs');
 
+function checkBorders() {
+  const {slots,territory,boundary,neutralTile,villageRadius}=require('./client/territory.mjs');
+  const max=villageRadius({pop:100,level:buildings.map(b=>b.levels.length)},5);
+  assert(max>200);
+  for (const count of [2,6,12,20]) {
+    const towns=slots.slice(0,count).map((_,id)=>({id}));
+    for (const {id} of towns) {
+      const [x,y]=slots[id], limit=territory(id,towns);
+      for (const seed of [0,77,999999]) {
+        const {path}=boundary(id,x,y,max,limit,seed,1);
+        for (const point of path.slice(1,-1).split('L')) {
+          const [px,py]=point.split(',').map(Number);
+          assert(Number.isFinite(px+py));
+          for (const {id:other} of towns) {
+            if (other===id) continue;
+            const [u,v]=slots[other],d=Math.hypot(u-x,v-y);
+            const projection=((px-x)*(u-x)+(py-y)*(v-y))/d;
+            assert(projection+3<=(d-neutralTile)/2);
+          }
+        }
+      }
+    }
+  }
+}
+
 async function test() {
+  checkBorders();
   let saved=null;
   const rpc=async (fn,data)=>{
     if (fn==='wx_read') return {world:structuredClone(saved),xp:0,items:[]};
@@ -19,32 +45,54 @@ async function test() {
   const key=()=>crypto.randomUUID().replaceAll('-','')+'a'.repeat(16);
   const a=key(),b=key();
   const request=(key,op,options={})=>handle({room,key,op,seal:0,...options},null,rpc,1000);
-  await request(a,'create',{name:'Avon'});
+  const fresh=await request(a,'create',{name:'Avon'});
+  assert(fresh.lobby && !fresh.balance && !fresh.state.open);
+  await assert.rejects(request(a,'next',{seq:0}),/host/);
   const other=await request(b,'join',{name:'Oak'});
   assert.equal(other.me,1);
   assert(!JSON.stringify(other).includes(saved.players[0].key));
   assert.equal((await request(a,'sync')).state.name,'Avon');
   await assert.rejects(request(key(),'sync'));
-  const commands=await Promise.allSettled([request(a,'gift',{seq:0}),request(a,'gift',{seq:0})]);
+  await assert.rejects(request(b,'start',{seq:0}),/host/);
+  await assert.rejects(request(b,'kick',{seq:0,id:0,name:'Avon'}),/host/);
+  const c=key();
+  await request(c,'join',{name:'Ash'});
+  await request(a,'kick',{seq:0,id:2,name:'Ash'});
+  await assert.rejects(request(c,'sync'),/verwijderd/);
+  for (let i=2;i<20;i++) await request(key(),'join',{name:'Dorp '+i});
+  await assert.rejects(request(c,'sync'),/verwijderd/);
+  await assert.rejects(request(key(),'join',{name:'Vol'}),/vol/);
+  const prepared=await request(b,'prepare',{seq:0,name:'Birch',seal:2});
+  assert.equal(prepared.state.seal,2);
+  assert(!prepared.state.blocked);
+  const launched=await request(a,'start',{seq:1});
+  assert.equal(launched.balance,4);
+  assert.equal(launched.reset,1000+rules.windowMs);
+  assert.equal(launched.roster.length,20);
+  await assert.rejects(request(key(),'join',{name:'Laat'}),/gestart/);
+  const commands=await Promise.allSettled([request(a,'gift',{seq:2}),request(a,'gift',{seq:2})]);
   assert.equal(commands.filter(x=>x.status==='fulfilled').length,1);
-  await assert.rejects(request(a,'gift',{seq:1}));
+  await assert.rejects(request(a,'gift',{seq:3}));
   const before=await request(a,'sync');
   assert.equal(before.state.open,true);
   assert.deepEqual((await request(a,'sync')).state.stock,before.state.stock);
-  await request(a,'next',{seq:1,turn:0});
-  assert.equal((await request(a,'sync')).state.open,false);
-  await assert.rejects(request(a,'next',{seq:2,turn:0}));
-  await assert.rejects(request(a,'collect',{seq:2}));
-  for (let i=2;i<20;i++) await request(key(),'join',{name:'Dorp '+i});
-  await assert.rejects(request(key(),'join',{name:'Vol'}));
-  const later=1000+rules.interval*47;
-  catchUp(saved,later);
-  assert.equal(available(saved,saved.players[0].s,later),8);
-  assert.equal(saved.players[0].s.automatic,39);
-  assert(saved.players.every(({s})=>s.level.every(n=>n<=2)));
-  assert(!catchUp(saved,later));
-  catchUp(saved,1000+200*rules.interval);
-  assert(saved.end && saved.players.every(p=>p.s.turn===200));
+  for (let i=0;i<4;i++) {
+    const data=await request(a,i===2?'pass':'next',{seq:3+i,turn:i});
+    assert.equal(data.balance,3-i);
+    assert.equal(data.state.open,i<3);
+  }
+  await assert.rejects(request(a,'next',{seq:7,turn:4}),/tijdvak/);
+  const at=(key,n,op='sync',seq)=>handle({room,key,op,seq},null,rpc,1000+n*rules.windowMs);
+  assert.equal((await at(a,0.999)).balance,0);
+  assert.equal((await at(a,1)).balance,4);
+  assert.equal((await at(b,1)).state.pace.strikes,1);
+  assert.equal((await at(b,4)).state.pace.strikes,4);
+  assert.equal((await at(b,4,'next',1)).state.pace.strikes,0);
+  assert.equal((await at(a,5)).roster.length,2);
+  await assert.rejects(at(c,5),/verwijderd/);
+  await assert.rejects(at(a,6),/inactieve/);
+  assert.equal((await at(b,6)).host,1);
+  await assert.rejects(at(b,10),/inactieve/);
   // A pre-upgrade village gets exactly one harvest on its first available turn.
   const legacy=createWorld(0,0);
   join(legacy,'Ely',1,0);

@@ -2,13 +2,15 @@
 
 [Speel Wessex](https://phendriks.github.io/Wessex/) of open `docs/index.html` voor de lokale simulatie.
 
-Kies **Online spelen**, geef je dorp een naam en kies een dorpszegel. Deel de wereldcode met vrienden. Zij kiezen **Nieuw dorp stichten**. Bewaar je privécode voor jezelf. Met beide codes kun je op een ander apparaat verder spelen.
+Kies **Online spelen**, geef je dorp een naam en kies een dorpszegel. Deel de wereldcode met vrienden. Zij kiezen **Nieuw dorp stichten**. In de lobby kun je je dorp aanpassen. De host kiest **Start Game** om de deelnemerslijst te sluiten. Bewaar je privécode voor jezelf. Met beide codes kun je op een ander apparaat verder spelen.
 
 ## Een beurt spelen
 
 Je ontvangt je opbrengst automatisch bij de beurtstart. Je kunt maximaal drie acties doen. Bouwen, onderzoeken, handelen en een bedevaart kosten elk één actie. **Volgende beurt** rondt de beurt af, ook als je nog acties over hebt.
 
-Online krijg je direct een beurt en daarna elke drie uur een nieuwe. Je kunt er acht sparen. De rentmeester handelt verlopen beurten af. Wie als eerste 100 aanzien haalt, wint. Na 25 dagen wint de hoogste score.
+Elk tijdvak van acht uur geeft vier beurten vanaf de spelstart. Ongebruikte beurten stapelen niet. Volgende beurt en Overlaten tellen als activiteit. Vijf volledige tijdvakken achter elkaar zonder activiteit betekent verwijdering. De host kan ook via de ranglijst spelers verwijderen. Als de host vervalt, neemt de actieve speler met het laagste stoelnummer het over. De eerste met 100 aanzien wint. Anders telt de hoogste score als iedereen 200 beurten heeft afgerond.
+
+De browser onthoudt het laatst gespeelde dorp. Bij de herstelvraag verwijdert Nee ook de bijbehorende lokale privécode. De wereld blijft bestaan.
 
 Hofgeschenken zijn gratis. Een bijzonder moment geeft één onthulling bij Verzamelingen. Je vondst krijgt een vaste plek in Dorp en levert 1 aanzien op. Bij de handelspost kun je verkopen, direct ruilen tegen 20% handelskosten of een aanbod aan andere spelers doen. Een e-mailadres is optioneel voor een blijvende collectie en kroniekpunten.
 

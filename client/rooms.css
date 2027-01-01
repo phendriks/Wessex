@@ -1,0 +1,24 @@
+.buildCard{--size:38px}
+.buildCard h3{display:flex;align-items:center;gap:10px}
+.buildCard h3>*{flex:none;--size:inherit}
+.buildCard p b,.playerLine small{display:block;color:#70502b;font-size:12px;margin-bottom:3px}
+.playerLine{display:flex;align-items:center;gap:10px;justify-content:space-between;border-top:1px solid var(--edge);padding:10px 0}
+.playerLine div,.hash{overflow-wrap:anywhere}
+.playerLine small{margin:4px 0 0}
+#content .playerLine button{color:#8e341c;border-color:#bc8e73;font-size:12px}
+#date.onlineDate{width:195px;padding:4px 10px}
+#date.onlineDate h1{font-size:16px}
+#date.onlineDate #clock{font:600 12px var(--ui);color:#78502a}
+#pins .pin .label{display:flex;align-items:center}
+#pins.tiny .pin .label{display:none}
+.plots{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plot{height:auto;min-height:74px;padding:3px;--size:36px}
+.plot small{white-space:normal;overflow-wrap:anywhere;font-size:11px}
+@media(max-width:760px){
+  .plot{width:108px;min-height:54px;padding:2px;--size:27px}
+  .plot small{font-size:10px}
+  #date.onlineDate{width:104px;padding:4px}
+  #date.onlineDate h1{display:none}
+  #date.onlineDate #clock{font-size:10px;line-height:1.15}
+  .playerLine{gap:4px}
+}

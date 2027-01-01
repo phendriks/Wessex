@@ -35,33 +35,6 @@ async function prepareTerrain() {
   },'image/jpeg',0.94);
 }
 
-// World seed + village id keep each irregular boundary and its guards in place.
-function boundary(id,x,y,r) {
-  const rng=stream(1979+id*1357+world.seed);
-  const w=rng()*6,q=rng()*6;
-  const points=Array.from({length:96},(_,i)=>{
-    const a=i*Math.PI/48;
-    const d=r*(1+.07*Math.sin(a*4+w)+.04*Math.sin(a*9+q)+.045*(rng()-.5));
-    return [(x+Math.cos(a)*d).toFixed(1),(y+Math.sin(a)*d*.91).toFixed(1)];
-  });
-  const path='M'+points.join('L')+'Z';
-  let walls='';
-  if (scale>=.58) {
-    const count=id===me?3:2;
-    for (let k=0;k<count;k++) {
-      const start=Math.floor((k+.12+rng()*.58)*96/count);
-      const section=points.slice(start,start+7);
-      const [u,v]=section[3];
-      const line='M'+section.join('L');
-      walls+=`<g class="rampart"><path d="${line}" stroke="#513c2b" stroke-width="6"/>
-        <path d="${line}" stroke="#ddc59b" stroke-width="4"/>
-        <path d="${line}" stroke="#89714e" stroke-width="4" stroke-dasharray="1 3"/>
-        <use href="#sentry" x="${u}" y="${v}"/></g>`;
-    }
-  }
-  return {path,walls};
-}
-
 function drawBorders(regions) {
   const [w,h]=plane;
   const defs=`<defs>

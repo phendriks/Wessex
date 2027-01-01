@@ -1,5 +1,5 @@
 const titles={
-  research:'Kennis',map:'Kaart',village:'Dorp',book:'Kennis',trade:'Handel',log:'Kroniek',atlas:'Gebouwen',
+  restore:'Verder spelen',research:'Kennis',map:'Kaart',village:'Dorp',book:'Kennis',trade:'Handel',log:'Kroniek',atlas:'Gebouwen',
   detail:'Gebouwen',friends:'Ranglijst',bonus:'Aan het hof',relics:'Verzamelingen',
   online:'Online spelen',codes:'Wereld en herstel',settings:'Instellingen',account:'Kroniek en collectie',help:'Speluitleg'
 };
@@ -21,20 +21,49 @@ function benefit(i,n) {
     'ruimte voor '+v+' monniken en '+v+' nonnen',v+' religie × '+(n===2?'1,8':'1,5'),
     n===2?'+20% aanzien':'de heer verzamelt aanzien',v+' religie × '+(n===2?'3,2':'2,5')
   ];
-  return entry.label+' · '+benefits[i];
+  return buildingTitle(i,n)+' · '+benefits[i];
+}
+
+function buildingTitle(id,n) {
+  const b=buildings[id];
+  return b.name+' '+roman[n]+' - '+b.levels[n-1].label;
+}
+
+function requirements(id,n) {
+  const b=buildings[id];
+  const required=[studies[b.study].name+(game.learned.includes(b.study)?' ✓':'')];
+  if (n>1) required.push(b.name+' '+roman[n-1]);
+  if (id===15) required.push('Kapel I');
+  if (id===17) required.push('Kerk I');
+  return required.join(' · ');
+}
+
+function outputText(id,n) {
+  const description=k=>benefit(id,k).split(' · ')[1];
+  return (n>1?description(n-1)+' → ':'')+description(n);
+}
+
+function buildCard(id,n,q,interactive=false) {
+  const b=buildings[id];
+  const target={...game,level:game.level.slice()};
+  target.level[id]=n-1;
+  const cost=(q||quote(world,target,'build',id)).cost;
+  const action=!interactive?'':!q?'<strong>Hoogste niveau</strong>':
+    !game.learned.includes(b.study)?button('book:'+b.study,'Naar Kennis'):
+    q.lock?esc(q.lock):btn('build:'+id,n>1?'Verbeteren · 1 actie':'Bouwen · 1 actie','primary',!q.ready||unavailable());
+  return '<section class="buildCard"><h3>'+buildingArt(id)+buildingTitle(id,n)+'</h3>'+
+    '<p><b>Opbrengst</b>'+outputText(id,n)+'</p>'+
+    '<p><b>Bouwkosten</b>'+listCost(cost)+'</p>'+
+    '<p><b>Vereisten</b>'+requirements(id,n)+'</p>'+action+'</section>';
 }
 
 function detail(id) {
-  const b=buildings[id],lv=game.level[id],q=quote(world,game,'build',id);
-  return `<section><div class="spread"><h3>${buildingArt(id)} ${b.name}</h3><small>${roman[lv]} / ${roman[b.levels.length]}</small></div>
-    ${lv?'<p>'+benefit(id,lv)+'</p>':''}
-    ${q?'<p>'+benefit(id,lv+1)+'</p><p>'+listCost(q.cost)+'</p>'+
-      (q.lock?(game.learned.includes(b.study)?esc(q.lock):button('book:'+b.study,'Kennis · '+q.lock)):btn('build:'+id,lv?'Verbeteren · 1 actie':'Bouwen · 1 actie','primary',!q.ready||unavailable())):'Voltooid'}
-    </section>`;
+  const q=quote(world,game,'build',id);
+  return buildCard(id,game.level[id]+Number(!!q),q,true);
 }
 
 function rewards() {
-  const used=k=>game.days[k]===day() || ended() || game.turn>=rules.turns;
+  const used=k=>inLobby() || game.days[k]===day() || ended() || game.turn>=rules.turns;
   const free=(!used('free') && age(turnNumber(game))>=2) || game.coupons;
   return `<p>Iedere speldag van 24 uur krijg je nieuwe geschenken. Deze kosten geen actie.</p>
     <section><h3>Gunst van de koning · +${fmt(game.favor/10)}%</h3>
@@ -88,13 +117,5 @@ function villageFinds() {
     const label=relics[id-1]+(source==='legacy'?'':' · +1 aanzien');
     return `<button data-do="relics" class="keepsake" style="left:${x}%;top:${y}%" ${tip(label)}>${thumb(id)}</button>`;
   }).join('');
-}
-
-function friends() {
-  const rows=solo?[{name:game.name,fame:game.stock[15],pop:population(game),id:0,turn:turnNumber(game)}]:roster;
-  return (ended()?'<section><h3>'+esc(rows[world.end.winner].name)+' wint</h3>'+world.end.reason+'</section>':'')+
-    (solo?button('online','Online spelen'):button('codes','Wereldcode en herstel'))+
-    '<p>'+world.mods.map(i=>modifiers[i-1]).join(' · ')+'</p>'+
-    [...rows].sort((a,b)=>b.fame-a.fame).map(r=>`<section class="spread"><b>${esc(r.name)}${r.id===me?' · jij':''}</b><span>${r.pop} inwoners · beurt ${r.turn} · ${fmt(r.fame)} aanzien</span></section>`).join('');
 }
 

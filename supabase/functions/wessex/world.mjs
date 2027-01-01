@@ -8,7 +8,8 @@ export function check(ok,message='Ongeldige keuze.') {
 
 export const integer=(n,max)=>Number.isInteger(n) && n>=0 && n<max;
 export const elapsed=(w,now)=>Math.max(0,Math.floor((now-w.start)/rules.interval));
-export const available=(w,s,now)=>w.end?0:Math.min(rules.bank,Math.min(rules.turns,elapsed(w,now)+1)-s.turn);
+export const available=(w,s,now)=>w.end?0:s.pace?
+  (s.pace.start===null || s.pace.removed ? 0 : Math.min(rules.turns-s.turn,rules.windowTurns-s.pace.played)):Math.min(rules.bank,Math.min(rules.turns,elapsed(w,now)+1)-s.turn);
 export const dayAt=(w,now)=>Math.floor(elapsed(w,now)/8);
 
 export function createWorld(start,seed,mods=[],unlocked=0) {
@@ -40,13 +41,15 @@ export function steward(w,s) {
   }
 }
 
-function finish(w) {
+export function finish(w) {
   if (w.end) return;
-  const winner=w.players.findIndex(p=>p.s.stock[15]>=rules.goal);
+  const active=w.players.map((p,id)=>({s:p.s,id})).filter(p=>!p.s.pace?.removed);
+  if (!active.length) return;
+  const winner=active.find(p=>p.s.stock[15]>=rules.goal)?.id??-1;
   if (winner!==-1) w.end={winner,reason:'100 aanzien'};
-  else if (w.players.length && w.players.every(p=>p.s.turn>=rules.turns)) {
-    const best=Math.max(...w.players.map(p=>p.s.stock[15]));
-    w.end={winner:w.players.findIndex(p=>p.s.stock[15]===best),reason:'1300 · hoogste aanzien'};
+  else if (active.every(p=>p.s.turn>=rules.turns)) {
+    const best=Math.max(...active.map(p=>p.s.stock[15]));
+    w.end={winner:active.find(p=>p.s.stock[15]===best).id,reason:'1300 · hoogste aanzien'};
   }
 }
 
@@ -179,12 +182,13 @@ export function play(w,me,a,now,rng=Math.random) {
     finish(w);
     return;
   }
-  check(available(w,s,now)>0,'Nog geen nieuwe beurt. Je dorp spaart er acht.');
+  check(available(w,s,now)>0,'Geen beurten meer in dit tijdvak.');
   beginTurn(w,s,now);
   if (w.end) return;
   // Older clients call the end-turn operation "collect".
   if (['next','collect','pass'].includes(a.op)) {
     if (a.op!=='pass') rollFind(w,s,rng);
+    if (s.pace) { s.pace.played++; s.pace.strikes=0 }
     completeTurn(w,s,a.op==='pass');
     beginTurn(w,s,now);
     return;
@@ -197,7 +201,7 @@ export function play(w,me,a,now,rng=Math.random) {
     case 'visit': {
       check(integer(a.id,w.players.length) && a.id!==me);
       const host=w.players[a.id].s;
-      check((host.level[15] || host.level[17]) && s.turn-s.lastVisit>=10,'Deze bedevaart is nog niet mogelijk.');
+      check(!host.pace?.removed && (host.level[15] || host.level[17]) && s.turn-s.lastVisit>=10,'Deze bedevaart is nog niet mogelijk.');
       host.stock[14]+=2;
       prestige(w,host,0.2);
       s.lastVisit=s.turn;

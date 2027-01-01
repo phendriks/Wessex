@@ -1,5 +1,6 @@
 function lobbyView() {
-  const saved=localStorage.getItem('wx:last')||'';
+  let saved='';
+  try { saved=localStorage.getItem('wx:last')||'' } catch {}
   return `<p>Kies een naam en een dorpszegel. Je kunt zonder e-mailadres spelen.</p>
     <section><label>Dorpsnaam<input id="tribe" maxlength="24" placeholder="Bijvoorbeeld Dunmere"></label>
     <label>Dorpszegel<select id="seal">${options(seals)}</select></label>
@@ -21,7 +22,7 @@ function codeView() {
     <p>Wie beide codes heeft, bestuurt jouw dorp. Bewaar ze in je wachtwoordmanager voor je van browser wisselt. Zonder privécode en browsergegevens is herstel onmogelijk.</p>
     <input id="privateCode" readonly type="password" value="${credentials.key}">
     ${button('copy:1','Privécode kopiëren')} ${button('reveal','Tonen of verbergen')}</section>
-    ${btn('close','Naar mijn dorp')}`;
+    ${inLobby()?btn('friends','Naar de lobby'):btn('close','Naar mijn dorp')}`;
 }
 
 function profileView() {

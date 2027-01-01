@@ -47,7 +47,7 @@ async function remote(input) {
   const headers={'Content-Type':'application/json',apikey:ONLINE.key};
   const token=auth && (await auth.auth.getSession()).data.session?.access_token;
   if (token) headers.Authorization='Bearer '+token;
-  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{method:'POST',headers,body:JSON.stringify(input)});
+  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{signal:AbortSignal.timeout(15000),method:'POST',headers,body:JSON.stringify(input)});
   const data=await response.json();
   if (data.error || !response.ok) throw Error(data.error||'De server reageert niet.');
   return data;
@@ -60,6 +60,8 @@ function apply(data) {
   roster=data.roster;
   game=data.state;
   solo=false;
+  offsetMs=data.now-Date.now();
+  remember();
   paint();
 }
 
@@ -70,7 +72,8 @@ function makeKey() {
 async function enter(op) {
   const create=op==='create';
   const room=create?crypto.randomUUID():$('room').value.trim().toLowerCase();
-  const saved=localStorage.getItem('wx:'+room);
+  let saved;
+  try { saved=localStorage.getItem('wx:'+room) } catch {}
   const key=op==='resume'?($('recovery').value.trim().toLowerCase()||saved):makeKey();
   if (!key) throw Error('Vul de privécode van dit dorp in.');
   if (op==='join' && saved) throw Error('Hier staat al een dorp op dit apparaat. Kies Verder spelen.');
@@ -78,15 +81,14 @@ async function enter(op) {
   const next={room,key};
   const name=$('tribe').value.trim(),seal=Number($('seal').value);
   if (op!=='resume' && !name) throw Error('Vul eerst je dorpsnaam in.');
-  const data=await remote({...next,op:op==='resume'?'sync':op,name,seal,mods});
-  credentials=next;
-  localStorage.setItem('wx:'+room,key);
-  localStorage.setItem('wx:last',room);
-  closeView();
-  page='map';
-  apply(data);
-  locate();
-  if (op!=='resume') show('codes');
+  let data;
+  try { data=await remote({...next,op:op==='resume'?'sync':op,name,seal,mods}) }
+  catch (error) {
+    if (op==='resume' && saved===key && /verwijderd|niet gevonden|klopt niet/.test(error.message)) forget(room);
+    throw error;
+  }
+  connect(data,next);
+  if (op!=='resume' && !inLobby()) show('codes');
 }
 
 async function account(op) {
@@ -185,6 +187,8 @@ async function command(a) {
   } else {
     apply(await remote({...credentials,...a,seq:session.seq,turn:old}));
   }
+  if (a.op==='start') { closeView(); notify('Het spel is gestart.'); return }
+  if (['prepare','kick'].includes(a.op)) { show('friends',0,true); return report(a.op==='kick'?'Speler verwijderd.':'Dorp opgeslagen.') }
   if (ended() && a.op!=='sync') return show('friends');
   if (a.op==='unveil' && game.finds.length>previous) {
     navigate('village');

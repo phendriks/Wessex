@@ -1,16 +1,21 @@
-import { check, createWorld, join, migrateTurns, beginTurn, catchUp, play, available, dayAt } from './world.mjs';
+import { check, createWorld, migrateTurns, beginTurn, play, available, dayAt } from './world.mjs';
+import { hostId, lobby, advance, seat, manage } from './online.mjs';
 import { rules } from './catalog.mjs';
 import { population, turnNumber } from './economy.mjs';
 
 export function publicView(w,me,room,now,account) {
   const {s,seq,uid}=w.players[me];
+  const {blocked,...state}=s;
+  const {start,period}=s.pace;
   return {
-    room,me,seq,now,state:s,linked:!!uid, ...account,
+    host:hostId(w),lobby:lobby(w),revision:w.rev??0,
+    reset:start===null?null:start+(period+1)*rules.windowMs,
+    room,me,seq,now,state,linked:!!uid, ...account,
     world:{start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
-    balance:available(w,s,now),day:dayAt(w,now),offers:w.offers,
+    balance:available(w,s,now),day:dayAt(w,start===null?0:now),offers:w.offers,
     roster:w.players.map(({s},id)=>({
-      id,name:s.name,pop:population(s),turn:turnNumber(s),level:s.level,slots:s.slots,fame:s.stock[15]
-    }))
+      id,strikes:s.pace.strikes,removed:!!s.pace.removed,name:s.name,pop:population(s),turn:turnNumber(s),level:s.level,slots:s.slots,fame:s.stock[15]
+    })).filter(r=>!r.removed)
   };
 }
 
@@ -42,30 +47,45 @@ export async function handle(a,uid,rpc,now=Date.now()) {
       w=createWorld(now,Math.floor(random()*1000000),a.mods,xp);
     }
     let me=w.players.findIndex(p=>p.key===key);
+    if (w.players.some(p=>p.s.blocked?.includes(key))) throw Error('Je bent door de host verwijderd.');
     const entering=['create','join'].includes(a.op);
     check(me>=0 || (entering && (a.op==='join' || !data.world)),'Wereldcode of privécode klopt niet.');
     const migrated=migrateTurns(w);
-    let changed=catchUp(w,now)||migrated;
+    let changed=advance(w,now)||migrated;
+    const commit=async()=>{
+      if (!await rpc('wx_commit',{code_in:room,doc:w})) return false;
+      w.rev=(w.rev??-1)+1;
+      return true;
+    };
+    if (changed && w.players.length) {
+      if (!await commit()) continue;
+      changed=false;
+    }
     if (me<0) {
-      me=join(w,a.name,a.seal,now);
-      w.players[me].key=key;
+      me=seat(w,key,a.name,a.seal);
       if (a.op==='create' && w.mods.length) w.players[me].uid=uid;
       changed=true;
     }
     const p=w.players[me];
-    if (beginTurn(w,p.s,now)) changed=true;
+    if (p.s.pace.removed) throw Error(p.s.pace.removed==='idle'?
+      'Je bent na vijf inactieve tijdvakken verwijderd.':'Je bent door de host verwijderd.');
+    if (!lobby(w) && !w.end && beginTurn(w,p.s,now)) changed=true;
+    if (!changed && a.op==='sync' && a.revision===w.rev && a.day===dayAt(w,now)) return {unchanged:true,now};
     if (!entering && a.op!=='sync') {
       check((a.turn===undefined || a.turn===p.s.turn) && a.seq===p.seq,'Dit dorp is al bijgewerkt. Ververs je kaart.');
-      if (a.op==='link') {
+      if (['start','prepare','kick'].includes(a.op)) {
+        manage(w,me,a,now);
+      } else if (a.op==='link') {
         check(uid && !p.uid && !w.players.some(other=>other.uid===uid),'Koppeling niet mogelijk.');
         p.uid=uid;
       } else {
+        check(!lobby(w),'Wacht tot de host de wereld start.');
         play(w,me,a,now,random);
       }
       p.seq++;
       changed=true;
     }
-    if (changed && !(await rpc('wx_save',{code_in:room,doc:w}))) continue;
+    if (changed && !await commit()) continue;
     const account=uid && p.uid===uid ? {items,xp} : {items:[],xp:0};
     return publicView(w,me,room,now,account);
   }
