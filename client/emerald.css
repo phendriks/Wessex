@@ -24,6 +24,8 @@
   --rim:inset 0 0 0 2px #102218,inset 0 4px #9bdd39,inset 0 -4px #053909,
         inset 4px 0 #428d1f,inset -4px 0 #06430a;
   --shine:1px 1px #0f2015,-1px -1px #15331c,1px -1px #15331c,-1px 1px #15331c,0 2px #102809;
+  --word:url("@logo@");
+  --sky:url("@sky@");
   --icons:url("@icons@");
   --gap:clamp(6px,1.05vh,12px);
   --side-width:clamp(245px,20.7vw,372px);
@@ -95,7 +97,7 @@ input[type=checkbox] {accent-color:#196321}
 
 /* Sky and navigation */
 header {
-  background:linear-gradient(#1175eb70,transparent 58%),url("@sky@") center bottom/100% 458% no-repeat;
+  background:linear-gradient(#1175eb70,transparent 58%),var(--sky) center bottom/100% 458% no-repeat;
   height:62px;padding:0 6px 0 2px;gap:0;align-items:flex-end;flex:none
 }
 #wordmark {
@@ -104,7 +106,7 @@ header {
 }
 #wordmark::before,#wordmark::after {content:"";image-rendering:pixelated}
 #wordmark::before {width:17%;aspect-ratio:1;background:var(--icons) no-repeat right top/900% 100%}
-#wordmark::after {width:59%;aspect-ratio:4;background:url("@logo@") center/contain no-repeat}
+#wordmark::after {width:59%;aspect-ratio:4;background:var(--word) center/contain no-repeat}
 #menu,#session {display:flex;align-items:stretch;gap:3px;height:40px;margin-bottom:4px}
 #menu button,#session button {justify-content:center;gap:9px;white-space:nowrap;font-size:19px;border-radius:10px 10px 4px 4px}
 #menu button {padding:6px 1.35vw}

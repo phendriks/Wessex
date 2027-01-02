@@ -8,30 +8,6 @@ const nowLocal=()=>world.start+game.turn*rules.interval;
 const day=()=>solo?dayAt(world,nowLocal()):session.day;
 const balance=()=>solo?1:session.balance;
 const ended=()=>!!world.end;
-const localKey='wessex-1300-v2';
-
-function local(reset=false,seal=0) {
-  page='village';
-  if(reset){panelState.room='';railState.room=null;try{localStorage.removeItem('wx:cards:local-1150')}catch{}}
-  solo=true;
-  me=0;
-  let save;
-  try { save=JSON.parse(localStorage.getItem(localKey)) } catch {}
-  world=(!reset && save) || createWorld(0,1150);
-  if (!world.players.length) {world.version=4;join(world,'Dunmere',seal,0)}
-  game=world.players[0].s;
-  migrateTurns(world);
-  beginTurn(world,game,nowLocal());
-  persist();
-  session={offers:world.offers,items:[]};
-  paint();
-  locate();
-}
-
-function persist() {
-  if (solo) localStorage.setItem(localKey,JSON.stringify(world));
-}
-
 function notify(msg) {
   clearTimeout(timer);
   $('toast').hidden=false;
@@ -40,6 +16,7 @@ function notify(msg) {
 }
 
 function report(msg) {
+  if (!$('panel').open && atMenu) { $('foyerStatus').textContent=msg;return }
   if (!$('panel').open) return notify(msg);
   $('alert').textContent=msg;
   $('content').scrollTop=0;
@@ -49,8 +26,8 @@ async function remote(input) {
   const headers={'Content-Type':'application/json',apikey:ONLINE.key};
   const token=auth && (await auth.auth.getSession()).data.session?.access_token;
   if (token) headers.Authorization='Bearer '+token;
-  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{signal:AbortSignal.timeout(15000),method:'POST',headers,body:JSON.stringify({...input,configId:settings.configId})});
-  const data=await response.json();
+  const response=await fetch(ONLINE.url+'/functions/v1/wessex',{signal:AbortSignal.timeout(15000),method:'POST',headers,body:JSON.stringify({...input,configId:settings.configId})}).catch(()=>{throw Error(menuText.offline)});
+  const data=await response.json().catch(()=>{throw Error(menuText.server)});
   if (data.error || !response.ok) throw Error(data.error||copy.lobby.deServerReageertNiet);
   return data;
 }
@@ -64,6 +41,10 @@ function apply(data) {
   solo=false;
   offsetMs=data.now-Date.now();
   remember();
+  if(profile.active&&data.mine&&profile.worlds){
+    const row=profile.worlds.find(r=>r.room===credentials.room&&r.id===me);
+    if(row)Object.assign(row,worldSummary());
+  }
   paint();
 }
 
@@ -81,18 +62,20 @@ async function enter(op) {
   if (op==='join' && saved) throw Error(copy.lobby.hierStaatAlEenDorpOp);
   const mods=[...document.querySelectorAll('[name=mod]:checked')].map(e=>Number(e.value));
   const next={room,key};
-  const name=$('tribe').value.trim(),seal=Number($('seal').value);
+  const name=$('tribe')?.value.trim(),seal=Number($('seal')?.value||0);
   if (op!=='resume' && !name) throw Error(copy.lobby.vulEerstJeDorpsnaamIn);
-  let data;
-  try { data=await remote({...next,version:4,op:op==='resume'?'sync':op,name,seal,mods}) }
-  catch (error) {
-    if (op==='resume' && saved===key && /verwijderd|niet gevonden|klopt niet/.test(error.message)) forget(room);
-    throw error;
-  }
+  const data=await remote({...next,version:4,op:op==='resume'?'sync':op,name,seal,mods});
   connect(data,next);
   if (op!=='resume' && !inLobby()) show('codes');
 }
 
+async function refreshProfile(){
+  profile={...await remote({op:'profile'}),active:true};
+}
+
+function hasLoginHint(){
+  try{return localStorage.getItem('wx:login')==='1'}catch{return false}
+}
 async function account(op) {
   if (!auth) {
     await new Promise((ok,fail)=>{
@@ -105,16 +88,24 @@ async function account(op) {
     auth=window.supabase.createClient(ONLINE.url,ONLINE.key);
   }
   if (op==='signout') {
-    await auth.auth.signOut({scope:'local'});
+    const {error}=await auth.auth.signOut({scope:'local'});
+    if(error)throw error;
+    try{localStorage.removeItem('wx:login')}catch{}
+    if(credentials?.viaAccount)openMenu();
     profile={xp:0,items:[]};
     return show('account');
   }
-  const input={email:$('email').value.trim(),password:$('password').value};
-  const {data,error}=await (op==='register'?auth.auth.signUp(input):auth.auth.signInWithPassword(input));
-  if (error) throw error;
-  if (!data.session) return report(copy.lobby.bevestigJeEMailadresEnMeld);
-  profile=await remote({op:'profile'});
-  profile.active=true;
+  if(op==='reuseLogin'){
+    const {data}=await auth.auth.getSession();
+    if(!data.session)throw Error(menuText.loginAgain);
+  }else{
+    const input={email:$('email').value.trim(),password:$('password').value};
+    const {data,error}=await (op==='register'?auth.auth.signUp(input):auth.auth.signInWithPassword(input));
+    if(error)throw error;
+    if(!data.session)return report(copy.lobby.bevestigJeEMailadresEnMeld);
+  }
+  try{localStorage.setItem('wx:login','1')}catch{}
+  await refreshProfile();
   if (!solo && session.linked) apply(await remote({...credentials,op:'sync'}));
   show('account');
 }
@@ -257,4 +248,3 @@ async function command(a) {
   if (view && a.op!=='sync') show(view,sub,true);
   if (a.op!=='sync' && game.log[0]?.turn>=old) report(game.log[0].message);
 }
-

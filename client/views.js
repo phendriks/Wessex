@@ -1,5 +1,5 @@
 const titles={
-  restore:copy.ui.verderSpelen,research:copy.ui.kennis,map:copy.ui.kaart,village:copy.ui.dorp,book:copy.ui.kennis,trade:copy.ui.handel,log:copy.ui.kroniek,
+  research:copy.ui.kennis,map:copy.ui.kaart,village:copy.ui.dorp,book:copy.ui.kennis,trade:copy.ui.handel,log:copy.ui.kroniek,
   detail:copy.ui.gebouwen,friends:copy.ui.ranglijst,bonus:copy.ui.aanHetHof,relics:copy.ui.verzamelingen,
   online:copy.ui.onlineSpelen,codes:copy.ui.wereldEnHerstel,settings:copy.ui.instellingen,account:copy.ui.kroniekEnCollectie,help:copy.ui.speluitleg
 };
@@ -156,4 +156,3 @@ function villageFinds() {
     return `<button data-do="${hp<4?'item:'+id:'relics'}" class="keepsake" style="left:${x}%;top:${y}%" ${tip(label)}>${thumb(id)}${battery(hp)}</button>`;
   }).join('');
 }
-

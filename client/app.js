@@ -1,7 +1,7 @@
 function paint() {
   game.pop=population(game);
   navigation();
-  $('session').innerHTML=btn(solo?'online':'friends',icon('people',18)+(solo?' '+copy.ui.onlineSpelen:(inLobby()?' Lobby · ':' ')+roster.length+'/'+rules.maxPlayers),'navbtn')+
+  $('session').innerHTML=btn('home',esc(m.menu),'returnHome',false,m.home)+btn(solo?'online':'friends',icon('people',18)+(solo?' '+copy.ui.onlineSpelen:(inLobby()?' Lobby · ':' ')+roster.length+'/'+rules.maxPlayers),'navbtn')+
     ib('help','help',copy.ui.speluitleg,'round')+ib('settings','settings',copy.ui.instellingen,'round');
   statusBar();
   $('zoom').innerHTML=ib('out','minus',copy.ui.uitzoomen)+ib('in','plus',copy.ui.inzoomen)+ib('center','center',copy.ui.mijnDorp)+ib('overview','layers',solo?copy.ui.voorbeeldMet20Dorpen:copy.ui.wereldkaart);
@@ -40,10 +40,10 @@ function show(k,i=0,keep=false) {
   const scroll=keep?$('content').scrollTop:0;
   view=k;
   sub=i;
-  const render={
+  const render={...menuViews,
     research:()=>researchDetail(i),detail:()=>detail(i),
     online:lobbyView,codes:codeView,settings:settingsView,account:profileView,
-    friends,restore:restoreView,
+    friends,
     help:helpView
   };
   const badge=({research:'book',detail:'build',friends:'people',settings:'settings',help:'help',online:'people'})[k];
@@ -64,6 +64,7 @@ function pause() {
 }
 
 async function action(op,id,target) {
+  if(Object.hasOwn(menuActions,op))return menuActions[op](id,target);
   if(await panelAction(op,id,target))return;
   if (op==='guide')return command({op:'guide'});
   if (op==='journal') return toggleJournal();
@@ -85,26 +86,20 @@ async function action(op,id,target) {
   if (op==='next' && auto) return pause();
   if (op==='auto') {
     if (auto) return pause();
-    auto=setInterval(()=>simulate(1),pace.simulationMs);
+    auto=setInterval(()=>{
+      try{simulate(1)}catch(err){pause();report(err.message)}
+    },world.localSetup?.speed||pace.simulationMs);
     return paint();
   }
   pause();
   if (Object.hasOwn(titles,op)) return show(op,id);
-  if (op==='continue') return resumeSaved();
-  if (op==='forget') { forget(offered.room); offered=null; return show('online') }
   if (op==='kick') {
     const name=roster.find(r=>r.id===id)?.name;
     if (name && confirm(name+' uit deze wereld verwijderen?')) await command({op,id,name});
     return;
   }
   if (op==='prepare') return command({op,name:$('prepName').value.trim(),seal:Number($('prepSeal').value)});
-  if (op==='local') { closeView();return local() }
-  if (op==='reset') {
-    if (!confirm(copy.ui.jeLokaleDorpOpnieuwBeginnen)) return;
-    const seal=Number($('seal').value);
-    closeView();
-    return local(true,seal);
-  }
+  if (op==='local') return show('saves');
   if (op==='ten'||op==='finish') {
     closeView();
     return simulate(op==='ten'?10:timing(game).turns);
@@ -118,14 +113,14 @@ async function action(op,id,target) {
     field.type=field.type==='text'?'password':'text';
     return;
   }
-  if (['login','register','signout'].includes(op)) return account(op);
+  if (['login','register','signout','reuseLogin'].includes(op)) return account(op);
   if (['create','join','resume'].includes(op)) return enter(op);
   const a={op,id};
   if (op==='exchange') a.expected=Number(target.dataset.expected);
   if (op==='accept') { a.from=id;a.id=Number(target.dataset.offer) }
   if (op==='offer'||op==='sell'||op==='exchange') for (const key of ['give','want','amount','ask']) a[key]=Number($(key).value);
   await command(a);
-  if (op==='link') { await command({op:'sync'}); openCard('relics') }
+  if(op==='link'){await refreshProfile();show('account')}
 }
 
 document.addEventListener('click',async e=>{
@@ -135,12 +130,11 @@ document.addEventListener('click',async e=>{
   const [op,n]=target.dataset.do.split(':');
   busy=true;
   try { await action(op,Number(n||0),target) }
-  catch (error) { handleFailure(error,!solo&&!['create','join','resume'].includes(op)?credentials.room:null) }
+  catch (error) { handleFailure(error,!atMenu&&!solo&&!['create','join','resume','openWorld','openCloud'].includes(op)?credentials?.room:null) }
   finally { busy=false }
 });
 $('panel').addEventListener('cancel',()=>view='');
 document.addEventListener('input',tradeInput);
-local();
-prepareTerrain().catch(()=>notify("Kaart in standaardresolutie."));
-readSession();
-setInterval(()=>{clock();poll()},1000);
+bootMenu();
+prepareTerrain().catch(()=>{});
+setInterval(()=>{if(!atMenu){clock();poll()}},1000);

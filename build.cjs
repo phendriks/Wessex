@@ -9,7 +9,7 @@ const core=['settings','catalog','economy','moments','maintenance','raids','worl
   (name==='settings'?moduleText:read('supabase/functions/wessex/'+name+'.mjs')).replace(/^import .*$/gm,'').replace(/^export /gm,'')
 );
 core.push(read('client/territory.mjs').replace(/^export /gm,''));
-const client=['items','cartography','graphics','session','views','dashboard','pages','lobby','turnbar','rooms','panels','app'].map(name=>read('client/'+name+'.js'));
+const client=['items','cartography','graphics','saves','session','views','dashboard','pages','lobby','turnbar','rooms','panels','menu','app'].map(name=>read('client/'+name+'.js'));
 const code=['"use strict";',...core,...client].join('\n');
 new Function(code);
 const layout=read('client/paper.css')+read('client/medieval.css')+read('client/layout.css')+read('client/turnbar.css')+read('client/moments.css')+read('client/rooms.css')+read('client/panels.css')+read('client/desk.css');
@@ -21,11 +21,10 @@ const css=theme
       .replace('@sky@',()=> 'data:image/png;base64,'+fs.readFileSync('client/horizon.png').toString('base64'))
       .replace('@logo@',()=> 'data:image/svg+xml;base64,'+fs.readFileSync('client/wessex.svg').toString('base64'))
   : layout;
-const html=read('client/shell.html').replace('/*STYLE*/',()=>css)
+const html=read('client/shell.html').replace('/*STYLE*/',()=>css+'\n'+read('client/menu.css'))
   .replace(/@([\w-]+\.(?:png|jpg))@/g,(_,name)=>{
     const mime=name.endsWith('.jpg')?'jpeg':'png';
     return 'data:image/'+mime+';base64,'+fs.readFileSync('docs/'+name).toString('base64');
   }).replace('/*CODE*/',()=>code);
 fs.writeFileSync('supabase/functions/wessex/settings.mjs',moduleText);
 fs.writeFileSync('docs/index.html',html);
-

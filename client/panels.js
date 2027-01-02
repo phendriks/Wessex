@@ -6,7 +6,7 @@ document.body.append(deck);
 $('legend').before(dock);
 const toolKeys=['item','estate','relics','guideInfo'];
 const panelState={room:'',open:[],tools:[],pins:[],known:[],target:-1};
-const windowKey=()=>solo?'local-'+world.seed:'online-'+session.room+'-'+me;
+const windowKey=()=>solo?'local-'+(slotId||world.seed):'online-'+session.room+'-'+me;
 function remainingTime(){
   if(solo)return copy.lobby.lokaleSimulatie;
   const ms=session.reset-Date.now()-offsetMs;

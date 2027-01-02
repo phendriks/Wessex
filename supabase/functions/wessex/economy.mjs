@@ -46,6 +46,12 @@ export function village(w,name,seal,turn) {
     const known=w.version>=4?part.studies:part.legacyStudies||[];
     for(const id of known)if(!s.learned.includes(id))s.learned.push(id);
   }
+  // Solo options are supplied only by the local launcher.
+  if(w.localSetup){
+    const {study,supplies}=w.localSetup;
+    if(study&&!s.learned.includes(study))s.learned.push(study);
+    s.stock=s.stock.map(n=>n*supplies);
+  }
   if (hasMod(w,1)) {
     s.stock[0]+=100;
     s.stock[1]+=100;
@@ -55,7 +61,7 @@ export function village(w,name,seal,turn) {
   if(w.version>=4){
     const { legacy, maxPlayers, simulationMs, ...current }=timing(w.players[0]?.s);
     s.timing={...current,eraTurns:current.eraTurns.slice()};
-    s.academy={active:null,last:null};
+    s.academy={active:null,last:w.localSetup?.study||null};
   }
   record(s,sealLabel(s,seal),goods.map(()=>0));
   return s;
@@ -178,7 +184,7 @@ export function harvest(w,s,auto) {
   eat(w,s);
   const event=eventAt(w,number);
   const a=s.stock;
-  const factor=(1+s.favor/1000)*(auto?(hasMod(w,6)?0.55:0.8):1)
+  const factor=(w.localSetup?.production??1)*(1+s.favor/1000)*(auto?(hasMod(w,6)?0.55:0.8):1)
     *(s.hungry?balanceConfig.hungryProduction:1)*(hasMod(w,2)?1.25:1)*(s.blessing?balanceConfig.blessingProduction:1);
   if (s.blessing) s.blessing--;
   const soil=(event===0?1.25:event===3?1.15:1)*(hasMod(w,4)?0.8:1);

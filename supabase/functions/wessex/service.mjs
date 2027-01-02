@@ -42,7 +42,8 @@ export async function handle(a,uid,rpc,now=Date.now()) {
   if (a.op==='profile') {
     check(uid,'Bevestig eerst je e-mailadres.');
     const {xp,items}=await rpc('wx_read',{code_in:null,user_in:uid});
-    return {xp,items};
+    const worlds=await rpc('wx_library',{user_in:uid});
+    return {xp,items,worlds};
   }
   const room=a.room;
   check(typeof room==='string' && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(room),'Controleer de wereldcode.');
@@ -56,8 +57,17 @@ export async function handle(a,uid,rpc,now=Date.now()) {
     }
     return {ok:true};
   }
-  check(typeof a.key==='string' && /^[a-f0-9]{48}$/.test(a.key),'Controleer je privécode.');
-  const key=await digest(room+'|'+a.key);
+  // uid is supplied by the Edge Function after verifying the bearer token.
+  // Never resolve an absent key to an empty seat.
+  const byAccount=a.viaAccount===true;
+  const entering=['create','join'].includes(a.op);
+  if(byAccount){
+    check(uid && !entering && a.op!=='link' && Number.isInteger(a.seat) && !a.key,
+      'Meld je opnieuw aan om dit dorp te openen.');
+  }else{
+    check(typeof a.key==='string' && /^[a-f0-9]{48}$/.test(a.key),'Controleer je privécode.');
+  }
+  const key=byAccount?null:await digest(room+'|'+a.key);
   for (let retry=0;retry<5;retry++) {
     const data=await rpc('wx_read',{code_in:room,user_in:uid});
     const {items,xp}=data;
@@ -68,9 +78,9 @@ export async function handle(a,uid,rpc,now=Date.now()) {
     }
     w.version=data.world?(w.players[0].s.academy?4:w.players[0].s.hp?3:2):
       a.version===4?4:a.version===3?3:2;
-    let me=w.players.findIndex(p=>p.key===key);
+    let me=byAccount?w.players.findIndex((p,i)=>i===a.seat&&p.uid===uid):w.players.findIndex(p=>p.key===key);
+    if(byAccount)check(me>=0,'Dit dorp is niet aan je account gekoppeld.');
     if (w.players.some(p=>p.s.blocked?.includes(key))) throw Error('Je bent door de host verwijderd.');
-    const entering=['create','join'].includes(a.op);
     check(me>=0 || (entering && (a.op==='join' || !data.world)),'Wereldcode of privécode klopt niet.');
     const migrated=migrateTurns(w);
     let changed=(w.version>=3?advanceFrontier(w,now,random):advance(w,now))||migrated;
@@ -110,9 +120,8 @@ export async function handle(a,uid,rpc,now=Date.now()) {
       changed=true;
     }
     if (changed && !await commit()) continue;
-    const account=uid && p.uid===uid ? {items:p.s.hp?[]:items,xp} : {items:[],xp:0};
+    const account=uid && p.uid===uid ? {items:p.s.hp?[]:items,xp,mine:true} : {items:[],xp:0};
     return publicView(w,me,room,now,account);
   }
   throw new Error('Andere spelers zijn bezig. Probeer opnieuw.');
 }
-

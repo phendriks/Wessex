@@ -296,7 +296,7 @@ function compile(root=__dirname, changes={}){
   const buildings=read('config/buildings'),studies=read('config/technology');
   const pace=read('config/pace'),balanceConfig=read('config/balance');
   const starts=read('config/starts'),raidsConfig=read('config/raiders');
-  const groups=['ui','pages','lobby','council','suggestions','world','events','log','raids','collection','help','buildings'];
+  const groups=['menu','ui','pages','lobby','council','suggestions','world','events','log','raids','collection','help','buildings'];
   const copy=Object.fromEntries(groups.map(k=>[k,read('texts/'+k)]));
   validateCatalog(buildings,studies);
   validatePace(pace,balanceConfig);
@@ -306,7 +306,14 @@ function compile(root=__dirname, changes={}){
   // Text-only changes can be published independently of gameplay changes.
   const rules={pace,balanceConfig,buildings,studies,starts,raidsConfig};
   const configId=require('node:crypto').createHash('sha256').update(JSON.stringify(rules)).digest('hex').slice(0,20);
-  return {...rules,configId,copy};
+  const soloOptions=read('config/solo');
+  for(const key of ['production','supplies','speed']){
+    const values=soloOptions[key],speed=key==='speed';
+    verify(Array.isArray(values)&&values.includes(speed?0:1)&&values.every(v=>
+      Number.isFinite(v)&&(speed?(v===0||Number.isInteger(v)&&v>=50&&v<=60000):v>=0.1&&v<=10)
+    ),'config/solo.json',key);
+  }
+  return {...rules,configId,copy,soloOptions};
 }
 
 module.exports={compile};

@@ -1,11 +1,13 @@
 // The private code stays separate from the public resume prompt.
 const activeKey='wx:active';
 const inLobby=()=>!solo && session.lobby;
-let offered=null, nextPoll=0, polling=false, failures=0, offsetMs=0;
+let nextPoll=0, polling=false, failures=0, offsetMs=0;
 
 function remember() {
   try {
+    if(!credentials.key)return;
     localStorage.setItem('wx:'+credentials.room,credentials.key);
+    rememberWorld();
     localStorage.setItem('wx:last',credentials.room);
     localStorage.setItem(activeKey,JSON.stringify({room:credentials.room,id:me,name:game.name}));
   } catch {
@@ -15,56 +17,24 @@ function remember() {
 
 function forget(room) {
   try {
-    if (JSON.parse(localStorage.getItem(activeKey))?.room===room) localStorage.removeItem(activeKey);
-    if (localStorage.getItem('wx:last')===room) localStorage.removeItem('wx:last');
     localStorage.removeItem('wx:'+room);
-  } catch {}
-}
-
-function restoreView() {
-  return `<p>${esc(copy.lobby.verderSpelenOpWereld)}<strong class="hash">${esc(offered.room)}</strong> met dorp <strong>${esc(offered.name)}</strong>?</p>
-    <p>${esc(copy.lobby.neeWistOokDePrivecodeOp)}</p>
-    ${btn('continue','Ja')} ${button('forget',copy.lobby.nee)}`;
-}
-
-function readSession() {
-  try {
-    const data=JSON.parse(localStorage.getItem(activeKey));
-    if (!data) return;
-    if (!/^[0-9a-f-]{36}$/.test(data.room)||!Number.isInteger(data.id)||typeof data.name!=='string'||
-        !localStorage.getItem('wx:'+data.room)) throw Error();
-    offered=data;
-    show('restore');
-  } catch {
-    try { localStorage.removeItem(activeKey) } catch {}
-    notify(copy.lobby.gebruikJeWereldcodeEnPrivecodeOm);
-  }
+    localStorage.removeItem(worldPrefix+room);
+    if (localStorage.getItem('wx:last')===room) localStorage.removeItem('wx:last');
+    let active;
+    try{active=JSON.parse(localStorage.getItem(activeKey))}catch{}
+    if (!active||active.room===room) localStorage.removeItem(activeKey);
+  } catch {throw Error(menuText.saveError)}
 }
 
 function handleFailure(error,room) {
-  if (room && /^(Wereld niet gevonden|Je bent .*verwijderd|Wereldcode of privécode klopt niet)/.test(error.message)) {
-    forget(room);
-    offered=null;
-    credentials=null;
-    closeView();
-    local();
-    show('online');
+  if (room && /^(Dit dorp is niet|Meld je opnieuw|Wereld niet gevonden|Je bent .*verwijderd|Wereldcode of privécode klopt niet)/.test(error.message)) {
+    return openMenu(error.message);
   }
   report(error.message || copy.lobby.geenVerbindingProbeerHetOpnieuw);
 }
 
-async function resumeSaved() {
-  const {room}=offered;
-  const key=localStorage.getItem('wx:'+room);
-  try {
-    const data=await remote({op:'sync',room,key});
-    if (data.me!==offered.id) throw Error('Wereldcode of privécode klopt niet.');
-    connect(data,{room,key});
-    offered=null;
-  } catch (error) { handleFailure(error,room) }
-}
-
 function connect(data,next) {
+  leaveMenu();
   closeView();
   credentials=next;
   page='village';
@@ -94,7 +64,8 @@ function friends() {
     ${session.host===me?btn('start',copy.lobby.startGame):''}</div>
     <p class="prose">${esc(words(copy.help.lobby,{turns:windowSize(game),hours:timing(game).windowHours,strikes:timing(game).strikeLimit}))}</p>
     <label>${esc(copy.lobby.wereldcode)}<input readonly value="${esc(credentials.room)}"></label>
-    <small>${esc(copy.lobby.deelDezeCodeMetJeVrienden)}</small><br>${button('copy:0',copy.lobby.wereldcodeKopieren)} ${button('codes',copy.lobby.privecodeBewaren)}</section>
+    <small>${esc(copy.lobby.deelDezeCodeMetJeVrienden)}</small><br>${button('copy:0',copy.lobby.wereldcodeKopieren)} ${button('codes',credentials.key?copy.lobby.privecodeBewaren:esc(m.code))}
+    ${button('account',esc(m.account))}</section>
     <details><summary>Dorp voorbereiden · ${esc(game.name)}</summary>
     <label>${esc(copy.lobby.dorpsnaam)}<input id="prepName" maxlength="24" value="${esc(game.name)}"></label>
     <label>${esc(copy.lobby.dorpszegel)}<select id="prepSeal">${options(seals.map((_,i)=>sealLabel(game,i)),game.seal)}</select></label>
@@ -115,12 +86,12 @@ function windowLabel() {
 // Poll even inside open dialogs. A matching revision avoids repainting forms.
 // Discard responses overtaken by a click, a world switch or another command.
 async function poll() {
-  if (solo || busy || polling || document.hidden || ended() || Date.now()<nextPoll) return;
+  if (atMenu || solo || busy || polling || document.hidden || ended() || Date.now()<nextPoll) return;
   const snapshot=session, current=credentials;
   polling=true;
   try {
     const data=await remote({...current,op:'sync',revision:snapshot.revision,day:snapshot.day});
-    if (busy || solo || credentials!==current || session!==snapshot) return;
+    if (atMenu || busy || solo || credentials!==current || session!==snapshot) return;
     failures=0;
     if (data.unchanged) { offsetMs=data.now-Date.now(); return }
     const started=inLobby()&&!data.lobby;
