@@ -37,7 +37,7 @@ function local(reset=false,seal=0,setup=null,id=slotId){
   const next=saved?.world||createWorld(0,1150);
   if(!saved){
     id=crypto.randomUUID();
-    next.version=4;
+    next.version=5;
     next.localSetup=setup||{name:'Dunmere',seal,study:0,production:1,supplies:1,speed:pace.simulationMs};
     join(next,next.localSetup.name,next.localSetup.seal,0);
   }

@@ -1,7 +1,7 @@
 // Read and validate all editable data before writing either release file.
 const fs = require('node:fs');
 const path = require('node:path');
-const resourceIds = 'hout steen graan gerst vlees ijzererts koper tin klei baksteen linnen brons smeedijzer rijkdom religie aanzien'.split(' ');
+const resourceIds = 'hout steen graan gerst vlees ijzererts koper tin klei baksteen linnen brons smeedijzer rijkdom religie aanzien fruit veevlees'.split(' ');
 const verify = (ok, where, reason) => {
   if (!ok) throw Error(where+' — '+reason);
 };
@@ -92,9 +92,9 @@ function validateCatalog(buildings,studies){
     b.lot.forEach(v=>number(v,p+' lot',0,100,false));
     verify(!sites.has(String(b.lot)),p,'dubbele positie in Dorp');
     sites.add(String(b.lot));
-    if(b.id>=20){
+    if(b.id>=20 && ![22,23].includes(b.id)){
       const index=resourceIds.indexOf(b.produces);
-      verify(index>=0 && index<15,p+' produces','onbekende grondstof of direct aanzien');
+      verify(index>=0 && index!==15,p+' produces','onbekende grondstof of direct aanzien');
       b.produces=index;
       if(b.sprite!=null)number(b.sprite,p+' sprite',0,19);
     }
@@ -304,7 +304,34 @@ function compile(root=__dirname, changes={}){
   validateRaids(raidsConfig);
   validateTexts(copy,root);
   // Text-only changes can be published independently of gameplay changes.
-  const rules={pace,balanceConfig,buildings,studies,starts,raidsConfig};
+  const expansion=read('config/expansion');
+  const range=expansion.round;
+  for(const key of ['min','max','step','minActions','maxActions'])number(range[key],'round.'+key,1,7442);
+  verify(range.min<=pace.turns&&pace.turns<=range.max&&(pace.turns-range.min)%range.step===0&&
+    (range.max-range.min)%range.step===0&&range.minActions<=pace.actions&&pace.actions<=range.maxActions,
+    'config/pace.json','standaard buiten de toegestane wereldinstellingen');
+  const assigned=new Set();
+  for(const bonus of expansion.bonuses){
+    bonus.good=resourceIds.indexOf(bonus.good);
+    number(bonus.good,'bonus',0,17);
+    verify(bonus.good!==15 && typeof bonus.once==='boolean','bonus','ongeldige beloning');
+    number(bonus.amount,'bonus',0,1000,false);
+    for(const id of bonus.items){
+      number(id,'voorwerp',1,99);
+      verify(!assigned.has(id),'voorwerp '+id,'dubbele bonus');
+      assigned.add(id);
+    }
+  }
+  verify(assigned.size===99,'voorwerpen','ontbrekende bonus');
+  for(const project of expansion.projects){
+    label(project.name,'project');
+    project.cost=amounts(project.cost,project.name);
+    number(project.building,project.name,0,buildings.length-1);
+    number(project.points,project.name,0,100,false);
+  }
+  number(expansion.cooldown,'projecten',1);
+  number(expansion.itemIncome,'voorwerpen',0,1,false);
+  const rules={pace,balanceConfig,buildings,studies,starts,raidsConfig,expansion};
   const configId=require('node:crypto').createHash('sha256').update(JSON.stringify(rules)).digest('hex').slice(0,20);
   const soloOptions=read('config/solo');
   for(const key of ['production','supplies','speed']){

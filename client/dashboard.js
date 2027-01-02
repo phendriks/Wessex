@@ -80,9 +80,9 @@ function statusBar() {
   $('date').classList.toggle('onlineDate',!solo);
   $('date').innerHTML=`<h1>${Math.floor(year(game.turn,game))} n.Chr.</h1>
     <div>${inLobby()?copy.ui.voorbereiding:(solo?copy.ui.simulatie:copy.ui.online)+' · Beurt '+turnNumber(game)+'/'+timing(game).turns}</div><small id="clock"></small>`;
-  const resources=[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15];
+  const resources=[0,1,2,3,4,16,17,5,6,7,8,9,10,11,12,13,14,15];
   $('stock').innerHTML=resources.filter(i=>game.stock[i]||[0,1,2,13,14,15].includes(i)).map(i=>{
-    const signet=({0:art(2),1:art(3),2:art(5),13:art(6),15:art(8)})[i]||glyph([0,0,0,24,16,23,23,23,26,1,12,6,7,14,28,14][i]);
+    const signet=({0:art(2),1:art(3),2:art(5),13:art(6),15:art(8)})[i]||glyph([0,0,0,24,16,23,23,23,26,1,12,6,7,14,28,14,14,13][i]);
     return `<span tabindex="0" ${tip(stockHint(i,forecast[i]))}>${signet}<span><small>${goods[i]}</small><b>${fmt(game.stock[i])}</b></span></span>`;
   }).join('');
   $('stock').classList.toggle('many',$('stock').childElementCount>8);
@@ -170,7 +170,7 @@ function drawStandings(){
   const rank=$('ranking'), top=$('scores')?.scrollTop||0, left=$('scores')?.scrollLeft||0;
   const expand=rows.length>rankLimit?
     `<button data-do="toggleRank" aria-controls="scores" aria-expanded="${railState.expanded}">${railState.expanded?(copy.ui.toonTop+' ')+rankLimit:(copy.ui.toonAlle+' ')+rows.length}</button>`:'';
-  rank.innerHTML=`<button class="spread" data-do="friends" title="Spelers bekijken"><strong>${esc(copy.ui.ranglijst)}</strong><small>${esc(copy.ui.aanzien)}</small></button>
+  rank.innerHTML=`<button class="spread" data-do="friends" title="Spelers bekijken"><strong>${esc(copy.ui.ranglijst)}</strong><small>${esc(copy.ui.aanzien)} / ${timing(game).goal}</small></button>
     <ol id="scores">${visible.map((r,i)=>
     `<li class="${r.id===me?'self':''}"><span>${i+1}</span><span title="${esc(r.name)}">${esc(r.name)}</span><b>${fmt(r.fame)}</b></li>`).join('')}</ol>${expand}`;
   $('scores').scrollTop=top;

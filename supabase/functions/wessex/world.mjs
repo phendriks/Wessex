@@ -1,8 +1,8 @@
 import { occupied, hire, settle, raidPeriod, arrivals } from './raids.mjs';
 import { repair, maintenance } from './maintenance.mjs';
-import { timing, copy, buildings, studies, balanceConfig, raidsConfig, rules, goods, seals, age, windowSize, tradeMax, tradeLeft } from './catalog.mjs';
+import { tradeGoods, timing, copy, buildings, studies, balanceConfig, raidsConfig, rules, goods, seals, age, windowSize, tradeMax, tradeLeft } from './catalog.mjs';
 import { migrateFinds, markMoments, unveil, rollFind } from './moments.mjs';
-import { progressConstruction, progressResearch, population, exchangeYield, harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
+import { undertake, progressConstruction, progressResearch, population, exchangeYield, harvest, turnNumber, actionsLeft, quote, invest, village, hasMod, price, tax, record, prestige, cap } from './economy.mjs';
 
 export function check(ok,message=copy.log.ongeldigeKeuze) {
   if (!ok) throw new Error(message);
@@ -73,7 +73,7 @@ export function migrateTurns(w) {
   for (const {s} of w.players) {
     if (migrateFinds(s)) changed=true;
     if(s.hp){
-      while(s.level.length<buildings.length){s.level.push(0);s.hp.push(4);changed=true}
+      while(s.level.length<(s.expanded?buildings.length:20)){s.level.push(0);s.hp.push(4);changed=true}
       while(s.visits.length<raidsConfig.groups.length){
         s.visits.push(-raidsConfig.groups[s.visits.length].cooldownWindows);
         changed=true;
@@ -182,9 +182,9 @@ function market(w,me,s,a) {
     w.offers.splice(ix,1);
     return;
   }
-  check(integer(a.give,13) && integer(a.amount-1,100000) && s.stock[a.give]>=a.amount,copy.log.controleerJeVoorraad);
+  check(tradeGoods(s).includes(a.give) && integer(a.amount-1,100000) && s.stock[a.give]>=a.amount,copy.log.controleerJeVoorraad);
   if (a.op==='exchange') {
-    check(integer(a.want,13) && a.give!==a.want,copy.pages.kiesTweeVerschillendeGrondstoffen);
+    check(tradeGoods(s).includes(a.want) && a.give!==a.want,copy.pages.kiesTweeVerschillendeGrondstoffen);
     const received=exchangeYield(w,s,a.give,a.want,a.amount);
     check(received>0,copy.pages.biedMeerAanVoorMinstensEen);
     check(a.expected===received,copy.log.deKoersIsGewijzigdVerversEn);
@@ -197,7 +197,7 @@ function market(w,me,s,a) {
     countTrade(s);
     record(s,(copy.log.verkocht+' ')+a.amount+' '+goods[a.give],before);
   } else {
-    check(integer(a.want,13) && a.want!==a.give && integer(a.ask-1,100000));
+    check(tradeGoods(s).includes(a.want) && a.want!==a.give && integer(a.ask-1,100000));
     w.offers=w.offers.filter(o=>o.from!==me);
     w.offers.push({from:me,id:s.hp?3000+s.turn*4+s.traded:1000+s.turn*timing(s).actions+s.used,give:a.give,amount:a.amount,want:a.want,ask:a.ask});
     record(s,copy.log.ruilAangebodenOpDeVriendenmarkt);
@@ -272,6 +272,7 @@ export function play(w,me,a,now,rng=Math.random) {
   }
   check(actionsLeft(s)>0,copy.log.jeActiesZijnOpKiesVolgende);
   switch (a.op) {
+    case 'project': undertake(w,s,a.id);break;
     case 'repair': case 'restoreItem':
       check(s.hp&&Number.isInteger(a.id));
       repair(s,a.id,a.op==='restoreItem');

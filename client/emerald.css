@@ -527,3 +527,9 @@ dialog::backdrop {background:#11172c4d;backdrop-filter:none}
   #menu .ico {display:none}
   #rail {max-height:22%}
 }
+
+.projects {margin:14px 0;padding:12px;background:#fff2cf;border:1px solid #aa8350;color:#422b18}
+.projects>div {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+.projects article {background:#f4dfae;padding:10px;border:1px solid #c5a367}
+.projects p {margin:6px 0 10px;font-size:14px}
+.projects button {width:100%}

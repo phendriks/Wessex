@@ -1,5 +1,5 @@
-import { timing, copy, raidsConfig, age, buildings, frontier, health, goods } from './catalog.mjs';
-import { record, turnNumber, canPay } from './economy.mjs';
+import { scaledTurn, sprintGoal, timing, copy, raidsConfig, age, buildings, frontier, health, goods } from './catalog.mjs';
+import { value, record, turnNumber, canPay } from './economy.mjs';
 import { damage, notice } from './maintenance.mjs';
 
 const pickOne=(list,rng)=>list[Math.floor(rng()*list.length)];
@@ -7,7 +7,7 @@ const acting=p=>!p.s.pace?.removed;
 export const raidPeriod=s=>s.pace?.period??Math.floor(s.turn/timing(s).turnsPerWindow);
 export const unresolved=s=>s.raids?.find(o=>o.active);
 export const occupied=s=>!!unresolved(s);
-export const hirePrice=(s,k)=>Math.ceil(frontier.fees[k]*(turnNumber(s)<raidsConfig.earlyUntil?raidsConfig.earlyPrice:1)*(2-health(s,18)));
+export const hirePrice=(s,k)=>Math.ceil(frontier.fees[k]*(turnNumber(s)<scaledTurn(s,raidsConfig.earlyUntil)?raidsConfig.earlyPrice:1)*(2-health(s,18)));
 export function tribute(s) {
   const wood=Math.ceil(frontier.buying[age(s.turn+1,s)]*(2-health(s,18)));
   return {0:wood,1:Math.ceil(wood/2)};
@@ -97,11 +97,13 @@ function casualty(s,rng,messages) {
 function executeJob(s,attacker,k,rng,msg) {
   if(attacker&&rng()>=frontier.chances[k])return false;
   if(k===0) {
-    const pool=[0,1,2,3,4,8,10].filter(i=>s.stock[i]>=1);
+    const protectedFood=s.expanded?Math.floor(value(s,22)):0;
+    const lootable=i=>Math.floor(s.stock[i])-([2,4,16,17].includes(i)?protectedFood:0);
+    const pool=[0,1,2,3,4,8,10,16,17].filter(i=>lootable(i)>=1);
     let remaining=frontier.loot[age(s.turn+1,s)];
     while(pool.length&&remaining){
       const i=pool.splice(Math.floor(rng()*pool.length),1)[0];
-      const n=Math.min(remaining,Math.floor(s.stock[i]));
+      const n=Math.min(remaining,lootable(i));
       remaining-=n;s.stock[i]-=n;
       if(attacker)attacker.stock[i]+=n/2;
       msg.push(n+' '+goods[i]+' geroofd');
@@ -152,7 +154,7 @@ export function settle(w,s,choice,rng){
   notice(s,outcome,label+(o.by?' · '+o.by:'')+' · '+(msg.join(', ')||copy.raids.geenBuit),before);
   if(asker)notice(asker,outcome,s.name+' · '+label+' · '+(ok?(o.k===0?(copy.raids.helftOntvangen+' '):'')+msg.join(', '):!paid&&o.k>=2?'−1 aanzien':copy.raids.geenBeloning),paidBy);
   s.raids=s.raids.filter(x=>x!==o);
-  if(asker?.stock[15]>=50)w.sprint=true;
+  if(asker&&asker.stock[15]>=sprintGoal(asker))w.sprint=true;
 }
 
 export function arrivals(w,s,rng){

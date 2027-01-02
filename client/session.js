@@ -64,7 +64,7 @@ async function enter(op) {
   const next={room,key};
   const name=$('tribe')?.value.trim(),seal=Number($('seal')?.value||0);
   if (op!=='resume' && !name) throw Error(copy.lobby.vulEerstJeDorpsnaamIn);
-  const data=await remote({...next,version:4,op:op==='resume'?'sync':op,name,seal,mods});
+  const data=await remote({...next,...(create?selectedRound():{}),version:5,op:op==='resume'?'sync':op,name,seal,mods});
   connect(data,next);
   if (op!=='resume' && !inLobby()) show('codes');
 }
@@ -113,26 +113,40 @@ async function account(op) {
 function suggest() {
   if(game.academy){
     // Establish the production chain before spending construction materials on prestige.
-    const order=[1,2,5,4,6,3,7,8,11,10,16,17,9,12,13,14,15,...studies.slice(19).map(t=>t.id),18];
+    const order=game.expanded?[1,2,5,4,6,3,7,8,19,11,10,16,17,9,14,20,21,12,13,15,18]:[1,2,5,4,6,3,7,8,11,10,16,17,9,12,13,14,15,...studies.slice(19).map(t=>t.id),18];
     if(!game.academy.active){
       const id=order.find(k=>quote(world,game,'learn',k)?.ready);
       if(id)return {op:'learn',id};
     }
+    if(game.expanded){
+      const id=[5,4,3,2,1,0].find(i=>projectQuote(game,i).ready);
+      if(id!==undefined)return {op:'project',id};
+      if(game.level[23]&&!game.toolTurns&&game.stock[12]>100&&canPay(game,toolCost))return {op:'project',id:-1};
+    }
     const plan=[[2,1],[4,1],[0,2],[1,2],[7,1],[6,1],[8,1],[7,2],[8,2],
-      [6,2],[9,1],[10,1],[13,1],[0,3],[12,1],[8,3],[7,3],[9,2],[3,2],[5,1],[4,2],[11,1],[14,1],[15,1],[16,1],[17,1],...buildings.slice(20).map(b=>[b.id,1])];
+      [6,2],[9,1],[10,1],[13,1],...(game.expanded?[[10,2]]:[]),[0,3],[12,1],[8,3],[7,3],[9,2],[3,2],[5,1],[4,2],[11,1],[14,1],[15,1],[16,1],[17,1],...buildings.slice(20).map(b=>[b.id,1]),...(game.expanded?[[20,2],[21,2],[23,2],[22,2],[20,3],[21,3]]:[])];
     for(const [id,n] of plan){
       if(game.level[id]>=n)continue;
-      if([15,16,17].includes(id)&&!game.learned.includes(15))continue;
+      if(game.expanded&&!game.level[16]&&id>=20&&n>1)continue;
+      if(game.expanded&&id===10&&n===2&&game.level[13]<1)continue;
+      if([15,16,17].includes(id)&&!game.learned.includes(15)&&!(game.expanded&&id===16))continue;
       if(quote(world,game,'build',id)?.ready)return {op:'build',id};
     }
     if(game.level[10]&&tradeLeft(game)&&game.stock[12]<190&&game.stock[10]>=85&&game.stock[13]>=600){
       const amount=Math.min(50,tradeMax(game));
       return {op:'exchange',give:10,want:12,amount,expected:exchangeYield(world,game,10,12,amount)};
     }
+    if(game.expanded&&game.level[10]&&tradeLeft(game)&&game.stock[9]<500){
+      const give=[17,16,2,3,6,5].find(i=>game.stock[i]>=tradeMax(game)+100);
+      if(give!==undefined){
+        const amount=tradeMax(game),expected=exchangeYield(world,game,give,9,amount);
+        if(expected)return {op:'exchange',give,want:9,amount,expected};
+      }
+    }
     if(game.level[10]&&tradeLeft(game)&&game.stock[9]<400){
       const give=[1,4,8].find(i=>game.stock[i]>350);
       const amount=tradeMax(game);
-      if(give!==undefined)return {op:'exchange',give,want:9,amount,expected:exchangeYield(world,game,give,9,amount)};
+      if(give!==undefined&&exchangeYield(world,game,give,9,amount))return {op:'exchange',give,want:9,amount,expected:exchangeYield(world,game,give,9,amount)};
     
     }
     if(game.level[10]&&tradeLeft(game)&&game.stock[10]>=80&&game.stock[13]>=650&&game.stock[9]<400){
@@ -189,7 +203,7 @@ function simulateTurn(court=true) {
     while(occupied(game)) play(world,0,{op:'answer',id:unresolved(game).id,pay:canPay(game,tribute(game))&&game.level[18]>=2},nowLocal());
     if(world.end)return;
     game.upkeep=!!game.level[19];
-    for(const id of [2,0,1,7,8,4,19,18,16,6,13,12]){
+    for(const id of [2,0,1,7,8,4,19,18,16,6,13,12,...(game.expanded?[20,21,22,23,10,9,11]:[])]){
       const q=repairQuote(game,id);
       if(q&&actionsLeft(game)&&canPay(game,q.cost)){play(world,0,{op:'repair',id},nowLocal());break}
     }
@@ -238,7 +252,7 @@ async function command(a) {
   if (a.op==='unveil' && game.finds.length>previous) {
     collapseCard('relics');
     navigate('village');
-    notify(relics[game.finds.at(-1)-1]+' · +1 aanzien');
+    notify(relics[game.finds.at(-1)-1]+' · '+(game.expanded?game.log[0].message.split(' · ').slice(1).join(' · '):'+1 aanzien'));
     return;
   }
   if (a.op==='next'||a.op==='pass') {

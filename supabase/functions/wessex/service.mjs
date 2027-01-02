@@ -19,7 +19,7 @@ export function publicView(w,me,room,now,account) {
     host:hostId(w),lobby:lobby(w),revision:w.rev??0,
     reset:start===null?null:start+(period+1)*windowMs(s),
     room,me,seq,now,state,linked:!!uid, ...account,
-    world:{version:s.academy?4:s.hp?3:2,start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
+    world:{version:s.expanded?5:s.academy?4:s.hp?3:2,start:w.start,seed:w.seed,mods:w.mods,sprint:w.sprint,end:w.end,heritage:w.heritage},
     balance:available(w,s,now),day:dayAt(w,start===null?0:now),offers:w.offers.map(o=>({...o,paused:occupied(w.players[o.from].s)||o.amount>tradeMax(w.players[o.from].s)})),
     roster:w.players.map(({s},id)=>({
       id,hp:s.hp,ruins:s.ruins,strikes:s.pace.strikes,removed:!!s.pace.removed,name:s.name,pop:population(s),turn:turnNumber(s),level:s.level,slots:s.slots,fame:s.stock[15]
@@ -75,9 +75,10 @@ export async function handle(a,uid,rpc,now=Date.now()) {
     if (!w) {
       check(a.op==='create','Wereld niet gevonden.');
       w=createWorld(now,Math.floor(random()*1000000),a.mods,xp);
+      if(a.version===5)w.round={turns:a.turns,actions:a.actions};
     }
-    w.version=data.world?(w.players[0].s.academy?4:w.players[0].s.hp?3:2):
-      a.version===4?4:a.version===3?3:2;
+    w.version=data.world?(w.players[0].s.expanded?5:w.players[0].s.academy?4:w.players[0].s.hp?3:2):
+      a.version===5?5:a.version===4?4:a.version===3?3:2;
     let me=byAccount?w.players.findIndex((p,i)=>i===a.seat&&p.uid===uid):w.players.findIndex(p=>p.key===key);
     if(byAccount)check(me>=0,'Dit dorp is niet aan je account gekoppeld.');
     if (w.players.some(p=>p.s.blocked?.includes(key))) throw Error('Je bent door de host verwijderd.');

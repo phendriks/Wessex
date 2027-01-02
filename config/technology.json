@@ -243,5 +243,58 @@
     "reward": {
       "religie": 1
     }
+  },
+  {
+    "id": 19,
+    "name": "Bosbeheer",
+    "requires": [
+      2
+    ],
+    "era": 0,
+    "position": [
+      3,
+      3
+    ],
+    "duration": 4,
+    "cost": {
+      "hout": 40,
+      "steen": 20
+    }
+  },
+  {
+    "id": 20,
+    "name": "Veeteelt",
+    "requires": [
+      1
+    ],
+    "era": 0,
+    "position": [
+      5,
+      0
+    ],
+    "duration": 5,
+    "cost": {
+      "hout": 60,
+      "gerst": 20
+    }
+  },
+  {
+    "id": 21,
+    "name": "Gildewezen",
+    "requires": [
+      8,
+      11
+    ],
+    "era": 1,
+    "position": [
+      4,
+      1
+    ],
+    "duration": 7,
+    "cost": {
+      "hout": 120,
+      "baksteen": 60,
+      "linnen": 30
+    }
   }
 ]

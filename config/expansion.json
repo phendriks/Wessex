@@ -1,0 +1,269 @@
+{
+  "round": {"min": 200, "max": 400, "step": 20, "minActions": 2, "maxActions": 5},
+  "itemIncome": 0.01,
+  "cooldown": 9,
+  "projects": [
+    {
+      "name": "Oogstmarkt",
+      "building": 10,
+      "cost": {
+        "fruit": 30,
+        "gerst": 25,
+        "linnen": 8
+      },
+      "points": 3
+    },
+    {
+      "name": "Dorpsmaal",
+      "building": 22,
+      "cost": {
+        "veevlees": 20,
+        "graan": 40,
+        "hout": 20
+      },
+      "points": 3
+    },
+    {
+      "name": "Pelgrimsherberg",
+      "building": 11,
+      "cost": {
+        "religie": 35,
+        "steen": 60,
+        "linnen": 15
+      },
+      "points": 4
+    },
+    {
+      "name": "Gildeopdracht",
+      "building": 23,
+      "cost": {
+        "brons": 10,
+        "smeedijzer": 10,
+        "hout": 40,
+        "rijkdom": 15
+      },
+      "points": 5
+    },
+    {
+      "name": "Lakenjaarmarkt",
+      "building": 10,
+      "cost": {
+        "linnen": 35,
+        "fruit": 30,
+        "vlees": 25,
+        "rijkdom": 30
+      },
+      "points": 8
+    },
+    {
+      "name": "Kloosterfeest",
+      "building": 14,
+      "cost": {
+        "religie": 80,
+        "gerst": 55,
+        "graan": 60,
+        "brons": 15
+      },
+      "points": 9
+    }
+  ],
+  "bonuses": [
+    {
+      "good": "fruit",
+      "amount": 0.25,
+      "once": false,
+      "items": [
+        5,
+        7,
+        16,
+        26,
+        64,
+        68,
+        73
+      ]
+    },
+    {
+      "good": "vlees",
+      "amount": 0.2,
+      "once": false,
+      "items": [
+        1,
+        3,
+        12,
+        15
+      ]
+    },
+    {
+      "good": "linnen",
+      "amount": 0.04,
+      "once": false,
+      "items": [
+        11,
+        37,
+        38,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52
+      ]
+    },
+    {
+      "good": "graan",
+      "amount": 0.25,
+      "once": false,
+      "items": [
+        14,
+        19,
+        71
+      ]
+    },
+    {
+      "good": "hout",
+      "amount": 0.2,
+      "once": false,
+      "items": [
+        6,
+        13,
+        17,
+        18,
+        58,
+        59
+      ]
+    },
+    {
+      "good": "religie",
+      "amount": 0.08,
+      "once": false,
+      "items": [
+        30,
+        33,
+        55,
+        67,
+        75,
+        85,
+        92
+      ]
+    },
+    {
+      "good": "rijkdom",
+      "amount": 0.05,
+      "once": false,
+      "items": [
+        8,
+        9,
+        20,
+        28,
+        31,
+        34,
+        36,
+        70,
+        95
+      ]
+    },
+    {
+      "good": "veevlees",
+      "amount": 15,
+      "once": true,
+      "items": [
+        2,
+        10,
+        22,
+        32
+      ]
+    },
+    {
+      "good": "fruit",
+      "amount": 25,
+      "once": true,
+      "items": [
+        4,
+        23,
+        60,
+        65
+      ]
+    },
+    {
+      "good": "gerst",
+      "amount": 30,
+      "once": true,
+      "items": [
+        24,
+        29,
+        35,
+        72
+      ]
+    },
+    {
+      "good": "brons",
+      "amount": 4,
+      "once": true,
+      "items": [
+        27,
+        39,
+        57,
+        76,
+        83,
+        93
+      ]
+    },
+    {
+      "good": "steen",
+      "amount": 30,
+      "once": true,
+      "items": [
+        53,
+        54,
+        56,
+        61,
+        62,
+        63,
+        66,
+        69,
+        74
+      ]
+    },
+    {
+      "good": "rijkdom",
+      "amount": 10,
+      "once": true,
+      "items": [
+        21,
+        25
+      ]
+    },
+    {
+      "good": "religie",
+      "amount": 12,
+      "once": true,
+      "items": [
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        84,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        94,
+        96,
+        97,
+        98,
+        99
+      ]
+    }
+  ]
+}

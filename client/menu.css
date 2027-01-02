@@ -69,3 +69,14 @@ body.still *,body.still *::before,body.still *::after {animation:none!important;
   #session .returnHome,#session .navbtn {padding:2px 6px;font-size:11px}
   #session .round {width:26px}
 }
+
+#content .roundSetup {
+  min-width:0;margin:12px 0;padding:8px 12px 12px;border:1px solid #a48b56;
+  background:#fff3d4;color:#442b17;font-variant-numeric:tabular-nums
+}
+.roundSetup legend {font-weight:bold;padding:0 6px}
+#content .roundSetup label {margin:3px 0}
+#content #roundTurns {width:100%;margin:0;padding:0;min-height:26px;accent-color:#215934;cursor:pointer}
+.roundSetup .rangeEnds {display:flex;justify-content:space-between;font-size:12px}
+#content #roundActions {width:100%;margin:0}
+#content #roundPreview {display:block;line-height:1.4;margin-top:8px}

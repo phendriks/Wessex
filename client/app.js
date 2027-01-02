@@ -32,6 +32,7 @@ function helpView(){
     paragraph(h.actions,{strikes:timing(game).strikeLimit,actions:timing(game).actions})+
     (game.academy?paragraph(h.research):'')+paragraph(h.court)+
     '<p>'+jump('stock',copy.ui.voorraad)+' · '+jump('book',copy.ui.kennis)+' · '+jump('buildings',copy.ui.gebouwen)+' · '+jump('bonus',copy.ui.aanHetHof)+'</p>'+
+    (game.expanded?paragraph('Graan, wild vlees, fruit en groenten en vlees van vee voeden je dorp. Twee soorten geven 25% extra groei. De veestal gebruikt gerst. Onder Dorp vind je projecten voor aanzien en gereedschap. Een landhuis laat ook rijkdom, religie en maximaal twintig handelsbeurten meetellen.'):'')+
     paragraph(h.map)+button('online',copy.ui.onlineSpelen);
 }
 
@@ -73,6 +74,11 @@ async function action(op,id,target) {
     railState.expanded=!railState.expanded;
     drawStandings();
     $('ranking').querySelector('[data-do="toggleRank"]')?.focus({preventScroll:true});
+    return;
+  }
+  if(op==='projects'){
+    navigate('village');
+    document.querySelector('.projects')?.scrollIntoView({block:'center'});
     return;
   }
   if (op==='trade') return toggleTrade();

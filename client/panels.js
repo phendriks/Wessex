@@ -35,7 +35,7 @@ function repairCard(id,item=false){
     '<p>'+listCost(q.cost)+'</p>'+btn((item?'restoreItem:':'repair:')+id,(q.ruined?copy.council.herbouwen:copy.council.herstellen)+' · 1 actie','primary',unavailable()||!canPay(game,q.cost))+'</section>';
 }
 function civicControls(){
-  return '<div class="civic">'+(game.level[19]?button('estate',copy.council.automatischHerstel):'')+'</div>';
+  return '<div class="civic">'+(game.expanded?button('projects','Dorpsprojecten'):'')+(game.level[19]?button('estate',copy.council.automatischHerstel):'')+'</div>';
 }
 function drawGangs(){
   const [tx,ty]=slots[me];

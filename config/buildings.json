@@ -757,5 +757,152 @@
         "duration": 0
       }
     ]
+  },
+  {
+    "id": 20,
+    "name": "Verzamelaarshut",
+    "lot": [
+      7,
+      34
+    ],
+    "study": 19,
+    "sprite": 4,
+    "produces": "fruit",
+    "levels": [
+      {
+        "label": "Bosrand",
+        "cost": {
+          "hout": 25,
+          "steen": 10
+        },
+        "value": 4,
+        "duration": 0
+      },
+      {
+        "label": "Boomgaard",
+        "cost": {
+          "hout": 70,
+          "steen": 35,
+          "gerst": 15
+        },
+        "value": 8,
+        "duration": 0
+      },
+      {
+        "label": "Hofstede",
+        "cost": {
+          "baksteen": 70,
+          "smeedijzer": 20,
+          "linnen": 10
+        },
+        "value": 14,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 21,
+    "name": "Veestal",
+    "lot": [
+      39,
+      68
+    ],
+    "study": 20,
+    "sprite": 3,
+    "produces": "veevlees",
+    "levels": [
+      {
+        "label": "Veekraal",
+        "cost": {
+          "hout": 35,
+          "steen": 20
+        },
+        "value": 2,
+        "duration": 0
+      },
+      {
+        "label": "Potstal",
+        "cost": {
+          "hout": 80,
+          "klei": 45,
+          "steen": 40
+        },
+        "value": 5,
+        "duration": 0
+      },
+      {
+        "label": "Veeboerderij",
+        "cost": {
+          "baksteen": 90,
+          "smeedijzer": 25,
+          "linnen": 15
+        },
+        "value": 9,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 22,
+    "name": "Voorraadschuur",
+    "lot": [
+      67,
+      59
+    ],
+    "study": 17,
+    "sprite": 2,
+    "levels": [
+      {
+        "label": "Spieker",
+        "cost": {
+          "hout": 50,
+          "steen": 25,
+          "klei": 20
+        },
+        "value": 12,
+        "duration": 0
+      },
+      {
+        "label": "Voorraadhuis",
+        "cost": {
+          "baksteen": 65,
+          "brons": 10
+        },
+        "value": 35,
+        "duration": 0
+      }
+    ]
+  },
+  {
+    "id": 23,
+    "name": "Werkplaats",
+    "lot": [
+      36,
+      37
+    ],
+    "study": 21,
+    "sprite": 12,
+    "levels": [
+      {
+        "label": "Smederij",
+        "cost": {
+          "hout": 90,
+          "steen": 60,
+          "smeedijzer": 15
+        },
+        "value": 10,
+        "duration": 0
+      },
+      {
+        "label": "Gildehuis",
+        "cost": {
+          "baksteen": 100,
+          "brons": 25,
+          "linnen": 45
+        },
+        "value": 20,
+        "duration": 0
+      }
+    ]
   }
 ]

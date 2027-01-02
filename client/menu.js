@@ -44,6 +44,40 @@ function leaveMenu(){
   atMenu=false;preview=false;scale=startingScale;
   panelState.room='';railState.room=null;
 }
+function roundSummary(cfg){
+  return cfg.turns+' beurten · '+cfg.actions+' acties per beurt · '+cfg.goal+' aanzien';
+}
+function roundPreview(cfg,online){
+  const research=(researchFactor(cfg.turns)-1)*100;
+  const windows=Math.ceil(cfg.turns/pace.turnsPerWindow);
+  const days=(windows-1)*pace.windowHours/24;
+  return 'Winst bij '+cfg.goal+' aanzien · '+(research?'Onderzoek duurt '+fmt(research)+'% langer':'Normale onderzoeksduur')+
+    (cfg.turns>200?' · Project elke '+projectInterval({timing:cfg})+' beurten · Landhuisopbrengst × '+fmt(manorRate({timing:cfg})):'')+
+    (online?' · Laatste tijdvak na '+fmt(days)+' dagen':'');
+}
+function roundFields(online){
+  const r=expansion.round;
+  const actions=Array.from({length:r.maxActions-r.minActions+1},(_,i)=>i+r.minActions);
+  return `<fieldset class="roundSetup"><legend>Spelduur en acties</legend>
+    <label for="roundTurns">Maximaal <output id="roundCount" for="roundTurns">${pace.turns}</output> beurten</label>
+    <input id="roundTurns" type="range" min="${r.min}" max="${r.max}" step="${r.step}" value="${pace.turns}">
+    <div class="rangeEnds"><span>${r.min}</span><span>${r.max}</span></div>
+    <label for="roundActions">Acties per beurt</label>
+    <select id="roundActions">${actions.map(n=>'<option value="'+n+'" '+(n===pace.actions?'selected':'')+'>'+n+'</option>').join('')}</select>
+    <small id="roundPreview" aria-live="polite" data-online="${online}">${roundPreview(pace,online)}</small>
+    </fieldset>`;
+}
+function selectedRound(){
+  const turns=Number($('roundTurns').value),actions=Number($('roundActions').value);
+  return {turns,actions};
+}
+document.addEventListener('input',e=>{
+  if(e.target.id!=='roundTurns')return;
+  const preview=$('roundPreview'),cfg=roundTiming(selectedRound());
+  $('roundCount').textContent=cfg.turns;
+  preview.textContent=roundPreview(cfg,preview.dataset.online==='true');
+});
+
 function singleView(){
   const choices=studyChoices();
   const select=(key,label,values,selected=0)=>`<label>${esc(label)}<select id="${key}">${options(values,Math.max(0,selected))}</select></label>`;
@@ -52,6 +86,7 @@ function singleView(){
     <label>${esc(m.name)}<input id="soloName" value="Dunmere" maxlength="24"></label>
     ${select('soloSeal',m.terrain,starts.profiles.map(p=>p.name.split(' · ')[0]))}
     <small id="sealInfo">${esc(starts.profiles[0].name)}</small>
+    ${roundFields(false)}
     <details class="startDetails"><summary>${esc(m.advanced)}</summary>
     ${select('soloStudy',m.tech,choices.map(n=>n?studies[n].name:m.empty))}
     ${factors('supplies',presets.supplies)}${factors('factor',presets.production)}
@@ -65,7 +100,7 @@ function newSolo(){
     if(i<0||i>=values.length)throw Error(m.badSettings);
     return values[i];
   };
-  const setup={name:$('soloName').value.trim(),seal:$('soloSeal').selectedIndex,
+  const setup={...selectedRound(),name:$('soloName').value.trim(),seal:$('soloSeal').selectedIndex,
     study:pick('soloStudy',studyChoices()),production:pick('factor',presets.production),
     supplies:pick('supplies',presets.supplies),speed:pick('speed',presets.speed)||pace.simulationMs};
   const run=$('autoStart').checked;
@@ -81,6 +116,7 @@ function rowView(row,i,kind){
     ${row.room?'<code>'+esc(row.room)+'</code>':''}
     ${names?'<small>'+esc(m.team)+' · '+esc(names)+'</small>':''}
     ${cfg?`<details><summary>${esc(m.details)}</summary>${esc(starts.profiles[cfg.seal]?.name||'')}
+      ${cfg.turns?'<br>'+roundSummary(roundTiming(cfg)):''}
       <br>${esc(m.tech)} · ${esc(studies[cfg.study]?.name||m.empty)}
       <br>${esc(m.factor)} × ${fmt(cfg.production)}<br>${esc(m.supplies)} × ${fmt(cfg.supplies)}
       <br>${esc(m.speed)} · ${esc(cfg.speed)} ms</details>`:''}
@@ -110,7 +146,7 @@ const menuViews={
   single:singleView,saves:savesView,
   prefs:()=>`<label><input type="checkbox" id="still" ${document.body.classList.contains('still')?'checked':''}> ${esc(m.cache)}</label>
     <small>${esc(m.preference)}</small><p>${button('account',esc(m.account))}</p>`,
-  guideMenu:()=>`<p>${esc(words(copy.help.goal,pace))}</p>
+  guideMenu:()=>`<p>Standaard speel je met drie acties en 200 beurten. Kies bij de start 200 tot 400 beurten en twee tot vijf acties. Het doel is steeds de helft van de beurtlimiet.</p><p>${esc(words(copy.help.goal,pace))}</p>
     <ol class="howto">${[m.tips,m.tips2,m.tips3,m.tips4].map(t=>'<li>'+esc(t)+'</li>').join('')}</ol>
     <p>${esc(words(copy.help.clock,{turns:pace.turnsPerWindow,hours:pace.windowHours}))}</p>
     <p>${esc(words(copy.help.actions,{strikes:pace.strikeLimit,actions:pace.actions}))}</p>${btn('single',esc(m.single))} ${button('online',esc(m.online))}`

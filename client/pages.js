@@ -14,10 +14,11 @@ function settlement() {
       <path d="M-20 174 Q210 320 445 281 T1020 230 M205 -20 Q248 200 445 281 T824 580 M460 278 Q382 332 237 570 M470 275 Q623 195 782 -25" fill="none" stroke="#fff1cd" stroke-width="8" opacity=".8"/>
     </svg>${plots}${villageFinds()}</div>
     <div class="villageStats"><strong>${game.pop} inwoners</strong><span>${demand(world,game)} voedsel per beurt</span>
-      <span>${game.hungry?words(copy.help.shortage,{loss:fmt((1-balanceConfig.hungryProduction)*100)}):game.stock[2]&&game.stock[4]?words(copy.help.growth,{bonus:fmt((balanceConfig.mixedGrowth-1)*100)}):copy.pages.graanEnWildVersnellenGroei}</span>
+      <span>${game.hungry?words(copy.help.shortage,{loss:fmt((1-balanceConfig.hungryProduction)*100)}):(game.expanded?game.mixed:game.stock[2]&&game.stock[4])?words(copy.help.growth,{bonus:fmt((balanceConfig.mixedGrowth-1)*100)}):game.expanded?'Twee soorten voedsel versnellen de groei':copy.pages.graanEnWildVersnellenGroei}</span>
       <span>Gunst +${fmt(game.favor/10)}%</span></div>
     <p>${sealLabel(game,game.seal)} · ${game.automatic} beurten door de rentmeester</p>
-    ${game.hp?civicControls():''}${pilgrimage()}`;
+    ${game.hp?civicControls():''}${pilgrimage()}
+    ${game.expanded?projectBoard():''}`;
 }
 
 // Prerequisites always point right. Longer edges run between the four rows.
@@ -54,7 +55,7 @@ function knowledge() {
     }
     const help=[t.name,(copy.ui.opent+' ')+unlocks(id),(copy.pages.vereist+' ')+prerequisitesText(t),q?shortage(q):copy.pages.ontdekt,q?reason(q):''].filter(Boolean).join('\n');
     nodes+=`<button id="study-${id}" class="node ${status}" style="left:${x}px;top:${y}px" data-do="study:${id}" ${tip(help)}>
-      <span>${glyph(id)} ${game.academy?curriculum.duration[id]+' beurten':roman[t.era+1]} ${!q?icon('check',14):''}</span><b>${t.name}</b><small>${label}</small></button>`;
+      <span>${glyph(id)} ${game.academy?researchTurns(game,id)+' beurten':roman[t.era+1]} ${!q?icon('check',14):''}</span><b>${t.name}</b><small>${label}</small></button>`;
   });
   return `${game.academy?researchProgress()||'<p class="prose">'+esc(copy.pages.kiesEenOnderzoekJeBetaaltBij)+'</p>':'<p class="prose">'+esc(copy.pages.onderzoekVolgtDeTijdperkenVanDeze)+'</p>'}
     <div id="branches" tabindex="0" aria-label="Technologieboom"><div class="tree" style="width:${width}px"><svg width="${width}" height="390" fill="none" stroke-width="2">${edges}</svg>${nodes}</div></div>
@@ -63,7 +64,7 @@ function knowledge() {
 function researchDetail(id) {
   const t=studies[id], q=quote(world,game,'learn',id);
   const active=game.academy?.active;
-  return `<section><h3>${t.name}</h3><p>${game.academy?curriculum.duration[id]+' beurten · ook bij afwezigheid':(copy.ui.tijdperk+' ')+roman[t.era+1]}</p>
+  return `<section><h3>${t.name}</h3><p>${game.academy?researchTurns(game,id)+' beurten · ook bij afwezigheid':(copy.ui.tijdperk+' ')+roman[t.era+1]}</p>
     <p>${jump('book:'+id,copy.pages.bekijkInDeKennisboom)}</p>
     <p>Voorkennis · ${t.requires.map(studyLink).join(' en ')||copy.pages.geen}</p><p>Opent · ${studyEffects(id,true)}</p>
     ${active?.id===id?`<p>Betaald · nog ${active.left} ${active.left===1?'beurt':'beurten'}</p>`:q?`<p>${game.academy?"Bij de start · ":""}${listCost(q.cost)} · ${jump("stock","Voorraad")}</p><p>${active?(copy.pages.erLooptAlOnderzoekNaar+' ')+studyLink(active.id)+'.':t.requires.some(i=>!game.learned.includes(i))?copy.pages.onderzoekEerstDeOnderstreepteVoorkennis:reason(q)}</p>${btn('learn:'+id,copy.pages.onderzoeken1Actie,'primary',!q.ready||unavailable())}`:
@@ -165,7 +166,7 @@ function tradeInput(e) {
 }
 function marketView() {
   const partners=roster.filter(r=>!solo&&r.id!==me&&r.level[10]);
-  const pick=(key,n)=>`<select aria-label="${key==='give'?copy.pages.aanbieden:copy.ui.ontvangen}" id="${key}">${options(goods.slice(0,13),n)}</select>`;
+  const pick=(key,n)=>`<select aria-label="${key==='give'?copy.pages.aanbieden:copy.ui.ontvangen}" id="${key}">${tradeGoods(game).map(i=>'<option value="'+i+'" '+(n===i?'selected':'')+'>'+esc(goods[i])+'</option>').join('')}</select>`;
   const number=key=>`<input aria-label="${key==='amount'?copy.pages.aantalAanbieden:copy.pages.aantalOntvangen}" type="number" min="1" max="100000" id="${key}" value="10">`;
   const offers=session.offers.map(o=>{
     const paused=o.paused||o.ask>tradeMax(game);
@@ -192,4 +193,19 @@ function marketView() {
     <small>Een nieuw aanbod vervangt je vorige. ${game.hp?copy.pages.plaatsenEnAccepterenKostenIederEen:copy.pages.aanbiedenOfAccepterenKost1Actie}</small>
     ${offers||'<p class="prose">'+esc(copy.pages.erStaanNogGeenAanbiedingenOpen)+'</p>'}
     <small>${game.hp?copy.pages.bonusPerDorpspaarEenmaalPerTijdvak:words(copy.help.tradeBonus,{wealth:fmt(balanceConfig.tradeBonus),prestige:fmt(balanceConfig.tradePrestige)})}</small></section>`;
+}
+
+function projectBoard(){
+  const blocked=unavailable()||!game.open||occupied(game);
+  const projects=expansion.projects.map((p,id)=>{
+    const q=projectQuote(game,id);
+    return '<article><strong>'+esc(p.name)+' · +'+fmt(p.points)+' basisaanzien</strong><p>'+
+      listCost(p.cost)+'</p>'+button('project:'+id,q.lock||'Uitvoeren · 1 actie',blocked||!q.ready)+'</article>';
+  });
+  const tools=game.level[23]?'<article><strong>Gereedschap · +'+fmt(value(game,23))+'% akkers en mijn</strong><p>'+
+    listCost(toolCost)+'</p>'+button('project:-1',game.toolTurns?'Nog '+game.toolTurns+' oogsten':'12 oogsten · 1 actie',
+    blocked||!!game.toolTurns||!canPay(game,toolCost))+'</article>':'';
+  return '<section class="projects"><h2>Dorpsprojecten · '+(game.projects||0)+' voltooid</h2>'+
+    '<p>Kies elke '+projectInterval(game)+' beurten één project. Herstel het gebouw eerst volledig. Gereedschap maak je apart.</p>'+
+    '<div>'+projects.join('')+tools+'</div></section>';
 }

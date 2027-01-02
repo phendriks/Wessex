@@ -1,4 +1,4 @@
-import { timing, copy, balanceConfig, starts, raidsConfig, curriculum, studyCount, sealLabel, frontier, health, rules, buildings, studies, age, goods, seals } from './catalog.mjs';
+import { projectInterval, manorRate, roundTiming, scaledTurn, researchTurns, sprintGoal, tradeGoods, expansion, bonusByItem, itemRate, timing, copy, balanceConfig, starts, raidsConfig, curriculum, studyCount, sealLabel, frontier, health, rules, buildings, studies, age, goods, seals } from './catalog.mjs';
 
 // turn counts completed turns. Old saves have no open turn yet.
 export const turnNumber = s => s.turn + Number(!!s.open);
@@ -30,15 +30,16 @@ export function record(s,message,before) {
 
 export function village(w,name,seal,turn) {
   const s = {
-    name, seal, turn, open:false, used:0, stock:goods.map(()=>0), people:starts.base.people.slice(), growth:0,
-    level:Array(w.version>=3?buildings.length:18).fill(0), learned:[0], favor:0, days:{}, coupons:0,
+    name, seal, turn, open:false, used:0, stock:Array(w.version>=5?goods.length:16).fill(0), people:starts.base.people.slice(), growth:0,
+    level:Array(w.version>=5?buildings.length:w.version>=3?20:18).fill(0), learned:[0], favor:0, days:{}, coupons:0,
     hungry:false, blessing:0, lastVisit:-10, trades:0, log:[], finds:[], moments:{}, displays:[], slots:[0,0,0,0],
     automatic:0
   };
   if (w.version>=3) Object.assign(s,{
-    hp:buildings.map(()=>4),ruins:{},hit:{},traded:0,bonusPairs:{},history:[],lost:[],replacements:[],
+    hp:s.level.map(()=>4),ruins:{},hit:{},traded:0,bonusPairs:{},history:[],lost:[],replacements:[],
     upkeep:false,notices:[],noticeSeq:0,raids:[],raidGuide:"waiting",nextRaid:raidsConfig.firstTurn,visits:raidsConfig.groups.map(g=>-g.cooldownWindows),hired:-1
   });
+  if(w.version>=5)s.expanded=true;
   const profile=starts.profiles[seal];
   for (const part of [starts.base,profile]) {
     for(const [id,n] of Object.entries(part.buildings)) if(id<s.level.length)s.level[id]=n;
@@ -61,6 +62,7 @@ export function village(w,name,seal,turn) {
   if(w.version>=4){
     const { legacy, maxPlayers, simulationMs, ...current }=timing(w.players[0]?.s);
     s.timing={...current,eraTurns:current.eraTurns.slice()};
+    if(s.expanded&&!w.players.length)Object.assign(s.timing,roundTiming(w.localSetup??w.round));
     s.academy={active:null,last:w.localSetup?.study||null};
   }
   record(s,sealLabel(s,seal),goods.map(()=>0));
@@ -71,6 +73,7 @@ export function quote(w,s,kind,id) {
   const learn=kind==='learn';
   if (!s.hp && (id>=(learn?16:18)||(!learn&&id===10&&s.level[10]>=3))) return null;
   if(learn && (!Number.isInteger(id)||id<1||id>=studyCount(s)))return null;
+  if(!learn&&id>=s.level.length)return null;
   const b=buildings[id];
   const entry=learn ? studies[id] : b?.levels[s.level[id]];
   if (!entry || (learn && s.learned.includes(id))) return null;
@@ -87,7 +90,7 @@ export function quote(w,s,kind,id) {
     lock=studies[entry.requiresStudy].name+' vereist';
   if (!learn && ((id===11 && s.level[15]) || (id===15 && s.level[17]))) lock='Vervangen';
   if (s.hp) {
-    const min=learn?frontier.research[id-16]:entry.fromTurn;
+    const min=learn?frontier.research[id-16]:scaledTurn(s,entry.fromTurn);
     if ((!learn||!s.academy)&&min>turnNumber(s)) lock=(copy.log.vanafBeurt+' ')+min;
     if (!learn&&s.hp[id]<4) lock=s.hp[id]?copy.log.eerstHerstellen:copy.log.eerstHerbouwen;
   }
@@ -122,7 +125,8 @@ export function invest(w,s,kind,id,free=false) {
     }
   }
   if(kind==='learn'&&s.academy){
-    s.academy.active={id,left:curriculum.duration[id],duration:curriculum.duration[id]};
+    const duration=researchTurns(s,id);
+    s.academy.active={id,left:duration,duration};
     record(s,(copy.log.onderzoekGestart+' ')+q.label,before);
     return true;
   }
@@ -133,11 +137,11 @@ export function invest(w,s,kind,id,free=false) {
 }
 
 export function price(w,s,i) {
-  let rate=balanceConfig.tradePrices[i];
+  let rate=i===16?0.1:i===17?0.2:balanceConfig.tradePrices[i];
   if (hasMod(w,7)) {
-    const high=(w.seed+Math.floor(s.turn/10)*7)%13;
-    if (i===high) rate*=2.5;
-    if (i===(high+5)%13) rate*=0.5;
+    const pool=tradeGoods(s), high=(w.seed+Math.floor(s.turn/10)*7)%pool.length;
+    if (i===pool[high]) rate*=2.5;
+    if (i===pool[(high+5)%pool.length]) rate*=0.5;
   }
   return rate*(1+value(s,10)/100)*(s.seal===3?1.2:1)*tax(w)*(eventAt(w,s.turn+1)===1?1.2:1);
 }
@@ -152,14 +156,34 @@ export function demand(w,s) {
   return Math.ceil(population(s)/balanceConfig.peoplePerFood*(hasMod(w,4)?2:1)*(s.seal===4?0.8:1));
 }
 
+// Share a meal over available foods and redistribute any shortfall.
+function diverseMeal(a,food){
+  let remaining=food, kinds=0;
+  const ids=[2,4,16,17].sort((i,j)=>a[i]-a[j]);
+  for(const [index,id] of ids.entries()){
+    const n=Math.min(a[id],remaining/(ids.length-index));
+    a[id]-=n;
+    remaining-=n;
+    if(n>1e-8)kinds++;
+  }
+  return {hungry:remaining>1e-8,mixed:kinds>=2};
+}
+
 function eat(w,s) {
   const food=demand(w,s), a=s.stock;
-  const mixed=a[2]>0 && a[4]>0;
-  const grain=Math.min(a[2],Math.max(food-a[4],food/2));
-  const meat=Math.min(a[4],food-grain);
-  a[2]-=grain;
-  a[4]-=meat;
-  s.hungry=grain+meat<food-1e-8;
+  let mixed=a[2]>0 && a[4]>0;
+  if(s.expanded){
+    const meal=diverseMeal(a,food);
+    mixed=meal.mixed;
+    s.hungry=meal.hungry;
+    s.mixed=mixed&&!s.hungry;
+  }else{
+    const grain=Math.min(a[2],Math.max(food-a[4],food/2));
+    const meat=Math.min(a[4],food-grain);
+    a[2]-=grain;
+    a[4]-=meat;
+    s.hungry=grain+meat<food-1e-8;
+  }
   if (s.hungry) return;
   const capacity=[Math.max(4,value(s,3)),value(s,5),value(s,14),value(s,14)];
   s.growth=Math.min(balanceConfig.growthPoints,s.growth+(mixed?balanceConfig.mixedGrowth:1));
@@ -192,9 +216,11 @@ export function harvest(w,s,auto) {
   const delta=s.seal===0?1.25:1;
   a[0]+=value(s,0)*factor;
   a[1]+=value(s,1)*factor*wet;
-  if (s.level[2]) value(s,2).forEach((n,i)=>a[2+i]+=n*factor*soil);
+  const tools=s.toolTurns>0?1+value(s,23)/100:1;
+  if(s.toolTurns>0)s.toolTurns--;
+  if (s.level[2]) value(s,2).forEach((n,i)=>a[2+i]+=n*factor*soil*tools);
   a[4]+=value(s,4)*factor*(s.seal===4?1.35:1);
-  if (s.level[6]) value(s,6).forEach((n,i)=>a[5+i]+=n*factor*(s.seal===1?1.2:1));
+  if (s.level[6]) value(s,6).forEach((n,i)=>a[5+i]+=n*factor*tools*(s.seal===1?1.2:1));
   a[8]+=value(s,7)*factor*wet*delta;
   a[10]+=value(s,9)*factor;
   processBatch(a,9,value(s,8)*factor*delta,[[8,1],[0,0.5]]);
@@ -202,7 +228,10 @@ export function harvest(w,s,auto) {
   processBatch(a,12,value(s,13)*factor,[[5,1]]);
   // Additional producers use the same production and damage factors.
   for(const b of buildings.slice(20)){
-    if (s.level[b.id]) a[b.produces]+=value(s,b.id)*factor;
+    if(!s.level[b.id]||b.produces==null)continue;
+    const capacity=value(s,b.id)*factor;
+    if(b.id===21)processBatch(a,b.produces,capacity,[[3,1]]);
+    else a[b.produces]+=capacity;
   }
   if (s.seal===2) a[14]+=0.5;
   if (s.level[11]||s.level[15]||s.level[17]) {
@@ -212,11 +241,16 @@ export function harvest(w,s,auto) {
   }
   if (s.level[16]) {
     const faith=a[14]*(event===2?1.5:1);
-    prestige(w,s,0.1+0.25*Math.log1p(a[13])+0.30*Math.log1p(faith)+0.05*s.trades);
+    if(s.expanded)prestige(w,s,manorRate(s)*(0.1+0.035*Math.log1p(a[13])+0.045*Math.log1p(faith)+0.008*Math.min(20,s.trades)));
+    else prestige(w,s,0.1+0.25*Math.log1p(a[13])+0.30*Math.log1p(faith)+0.05*s.trades);
   }
   if (s.hp) {
-    a[15]+=s.displays.reduce((v,d)=>v+d.hp*frontier.itemIncome/4,0);
-    if (a[15]>=50) w.sprint=true;
+    a[15]+=s.displays.reduce((v,d)=>v+d.hp*itemRate(s)/4,0);
+    if(s.expanded)for(const d of s.displays){
+      const b=bonusByItem.get(d.id);
+      if(!b.once)a[b.good]+=b.amount*d.hp/4;
+    }
+    if (a[15]>=sprintGoal(s)) w.sprint=true;
     const capacity=[Math.max(4,value(s,3)),value(s,5),value(s,14),value(s,14)];
     s.replacements=s.replacements.filter(({id,due,goal})=>{
       if (s.people[id]>=goal) return false;
@@ -232,8 +266,8 @@ export function harvest(w,s,auto) {
 
 export function prestige(w,s,amount) {
   const race=hasMod(w,10)?(w.sprint?1.5:0.8):1;
-  s.stock[15]+=amount*race*(value(s,16)||1)*health(s,16);
-  if (s.stock[15]>=50) w.sprint=true;
+  s.stock[15]+=amount*race*(value(s,16)||1)*(s.expanded?1:health(s,16));
+  if (s.stock[15]>=sprintGoal(s)) w.sprint=true;
 }
 
 
@@ -258,4 +292,29 @@ export function progressResearch(s){
   const before=s.stock.slice();
   for(const [key,n] of Object.entries(studies[task.id].reward||{}))s.stock[key]+=n;
   record(s,(copy.log.onderzocht+' ')+studies[task.id].name,before);
+}
+
+export const toolCost={0:20,12:5};
+export function projectQuote(s,id){
+  const entry=expansion.projects[id];
+  if(!s.expanded||!entry||!Number.isInteger(id))return null;
+  const left=Math.max(0,(s.nextProject??0)-turnNumber(s));
+  const lock=!s.level[entry.building]?buildings[entry.building].name:
+    health(s,entry.building)<1?'Eerst herstellen':left?'Nog '+left+' beurten':'';
+  return {...entry,lock,ready:!lock&&canPay(s,entry.cost)};
+}
+export function undertake(w,s,id){
+  const tools=id===-1;
+  const q=tools?{name:'Gereedschap',cost:toolCost,
+    ready:s.expanded&&s.level[23]&&!s.toolTurns&&canPay(s,toolCost)}:projectQuote(s,id);
+  if(!q?.ready)throw Error('Controleer de voorraad en de voorwaarden voor deze opdracht.');
+  const before=s.stock.slice();
+  for(const [k,v] of Object.entries(q.cost))s.stock[k]-=v;
+  if(tools)s.toolTurns=12;
+  else{
+    s.nextProject=turnNumber(s)+projectInterval(s);
+    s.projects=(s.projects??0)+1;
+    prestige(w,s,q.points);
+  }
+  record(s,q.name+(tools?' · 12 oogsten':' · +'+Number((s.stock[15]-before[15]).toFixed(2))+' aanzien'),before);
 }

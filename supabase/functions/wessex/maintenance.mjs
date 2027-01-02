@@ -17,7 +17,7 @@ export function repairQuote(s,id,item=false) {
   const n=ruined?s.ruins[id]:s.level[id];
   const entry=buildings[id].levels[n-1];
   const base=Object.keys(entry.cost).length?entry.cost:{0:20,1:12};
-  const ratio=ruined?([0,1,2,4,6,7,8,12,13].includes(id)?balanceConfig.rebuildProductionPercent:balanceConfig.rebuildPercent):balanceConfig.repairPercent;
+  const ratio=ruined?([0,1,2,4,6,7,8,12,13,20,21].includes(id)?balanceConfig.rebuildProductionPercent:balanceConfig.rebuildPercent):balanceConfig.repairPercent;
   const cost=Object.fromEntries(Object.entries(base).map(([k,v])=>[k,Math.ceil(v*ratio/100)]));
   return {cost,ruined,n,name:entry.label};
 }

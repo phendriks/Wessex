@@ -70,7 +70,7 @@ function friends() {
     <label>${esc(copy.lobby.dorpsnaam)}<input id="prepName" maxlength="24" value="${esc(game.name)}"></label>
     <label>${esc(copy.lobby.dorpszegel)}<select id="prepSeal">${options(seals.map((_,i)=>sealLabel(game,i)),game.seal)}</select></label>
     ${btn('prepare',copy.lobby.dorpOpslaan)}</details>`:'';
-  return end+lobbyPanel+(solo?button('online',copy.ui.onlineSpelen):inLobby()?'':button('codes',copy.lobby.wereldcodeEnHerstel))+
+  return end+'<p class="prose">'+roundSummary(timing(game))+'</p>'+lobbyPanel+(solo?button('online',copy.ui.onlineSpelen):inLobby()?'':button('codes',copy.lobby.wereldcodeEnHerstel))+
     '<p>'+world.mods.map(i=>game.academy?modifiers[i-1].replace(' en handelskennis',''):modifiers[i-1]).join(' · ')+'</p>'+
     '<div id="playerList">'+playerRows()+'</div>';
 }

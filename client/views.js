@@ -17,9 +17,15 @@ function benefitDescription(i,n){
   const names=['wood','stone','fields','farms','hunting','housing','mine','clay',
     'bricks','cloth','trade','chapel','bronze','iron','abbey','church','manor','church','sheriff','steward'];
   if(i===18 && n>1)return n===2?copy.ui.afkopen:copy.ui.inhurenEnOpdrachtgeverHerkennen;
-  if(i===16 && (n>1||v!==1))return words(text.castle,{bonus:sign((v-1)*100)});
+  if(i===16){
+    const base=n>1||v!==1?words(text.castle,{bonus:sign((v-1)*100)}):text.manor;
+    return game.expanded&&timing(game).turns>200?base+' · Automatische opbrengst bij deze speelduur × '+fmt(manorRate(game)):base;
+  }
   const values=Array.isArray(v)?{first:fmt(v[0]),second:fmt(v[1]),third:fmt(v[2]??0)}:{value:fmt(v)};
   if(i===15||i===17)values.multiplier=fmt(entry.multiplier);
+  if(i===21)return 'Tot '+v+' vlees van vee per beurt · 1 gerst per vlees';
+  if(i===22)return 'Beschermt '+v+' per voedselsoort tegen roof';
+  if(i===23)return 'Maak gereedschap voor +'+v+'% op akkers en mijn gedurende 12 oogsten';
   if(i>=20)values.resource=goods[b.produces].toLowerCase();
   const result=words(text[names[i]??'production'],values);
   return i===10&&game.hp ? result+' '+words(text.transactions,{level:n}) : result;
@@ -42,7 +48,7 @@ function jump(action,label,hint=''){
 function studyLink(id){
   const t=studies[id];
   if(!id)return esc(t.name);
-  const description=t.reward?unlocks(id):id===16?copy.ui.opentHetGerechtshofEnDeSheriff:
+  const description=t.reward||game.expanded&&id===17?unlocks(id):id===16?copy.ui.opentHetGerechtshofEnDeSheriff:
     id===17?copy.ui.opentHetRentmeestershuisVoorAutomatischHerstel:(copy.ui.opent+' ')+unlocks(id)+'.';
   const q=quote(world,game,'learn',id);
   return jump('study:'+id,t.name,description+'\n'+(q?[shortage(q),q.lock].filter(Boolean).join(' · '):copy.ui.alOntdekt));
@@ -139,9 +145,13 @@ function collectibles() {
     game.moments[m.key]===0?m.title+' · klaar':m.title+' · '+esc(relics[game.moments[m.key]-1])}</li>`).join('');
   return `<div><b>${owned.size} van ${relics.length} gevonden</b>${btn('unveil',copy.ui.onthulVoorwerp+(canReveal?' ('+pending.length+')':''),'primary',!canReveal)}</div>
     <p>${canReveal?pending[0].title:ended()?copy.ui.spelAfgelopen:pending.length||milestones.every(m=>game.moments[m.key])?copy.ui.alleBijzondereMomentenZijnVoorbij:copy.ui.wachtOpEenBijzonderMomentIn}</p>
+    ${game.expanded?'<ul>'+game.displays.map(d=>{
+      const b=bonusByItem.get(d.id);
+      return '<li>'+esc(relics[d.id-1])+' · '+(b.once?(d.source==='roof'?'Geen tweede bonus':'Eenmalig +'+fmt(b.amount)+' '+goods[b.good]):'+'+(b.amount*d.hp/4).toLocaleString('nl-NL',{maximumFractionDigits:4})+' '+goods[b.good]+' per beurt')+'</li>';
+    }).join('')+'</ul>':''}
     <div class="collection">${cells}</div>
     <details><summary>Bijzondere momenten · ${Object.keys(game.moments).length}/${milestones.length}</summary><ul>${progress}</ul></details>
-    <p>${game.hp?words(copy.help.collection,{income:fmt(frontier.itemIncome)}):copy.ui.elkNieuwVoorwerpGeeft1Aanzien} Grijze buren zijn nog niet gevonden.</p>
+    <p>${game.hp?words(copy.help.collection,{income:fmt(itemRate(game))}):copy.ui.elkNieuwVoorwerpGeeft1Aanzien} Grijze buren zijn nog niet gevonden.</p>
     ${last?jump('village',(copy.ui.bekijk+' ')+relics[last.id-1]+' in Dorp'):''}
     <p>✓ In dit dorp · Extra vondstkans per gespeelde beurt of hofgeschenk · 1 op 999.999. ${game.hp?copy.ui.vondstenBlijvenInDezeWereld:solo?copy.ui.vondstenBlijvenInDezeSimulatie:session.linked?copy.ui.ditDorpIsGekoppeld:copy.ui.koppelJeAccountOmJeVerzameling}</p>
     ${!solo&&!game.hp?button('account',copy.ui.mijnCollectie):''}`;

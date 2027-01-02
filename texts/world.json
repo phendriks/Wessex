@@ -15,7 +15,9 @@
     "smeedijzer": "Smeedijzer",
     "rijkdom": "Rijkdom",
     "religie": "Religie",
-    "aanzien": "Aanzien"
+    "aanzien": "Aanzien",
+    "fruit": "Fruit en groenten",
+    "veevlees": "Vlees van vee"
   },
   "modifiers": [
     "Koninklijke Subsidie · 100 hout, 100 steen, 50 graan en handelskennis",
@@ -27,7 +29,7 @@
     "Wispelturige Markt · twee prijzen wisselen elke 10 beurten",
     "Gilde van Bouwmeesters · extra verbetering elke 20 beurten",
     "Kloosterhervorming · −1% onderzoekskosten per kloosterling",
-    "Wedloop om de Kroon · aanzien ×0,8 tot iemand 50 haalt, daarna ×1,5"
+    "Wedloop om de Kroon · aanzien ×0,8 tot iemand de helft van het doel haalt, daarna ×1,5"
   ],
   "events": [
     "Zachte zomer · +25% akkers",

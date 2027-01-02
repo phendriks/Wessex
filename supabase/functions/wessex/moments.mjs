@@ -1,4 +1,4 @@
-import { copy, rules } from './catalog.mjs';
+import { sprintGoal, bonusByItem, goods, copy, rules } from './catalog.mjs';
 import { record, population, turnNumber } from './economy.mjs';
 
 // Each milestone can be earned once per village, even across device changes.
@@ -43,8 +43,11 @@ function grant(w,s,source,rng) {
   // A collectible always awards exactly one point, independent of world modifiers.
   const before=s.stock.slice();
   s.stock[15]+=1;
-  if (s.stock[15]>=50) w.sprint=true;
-  record(s,copy.events.voorwerp+id+' geplaatst in Dorp · +1 aanzien.',before);
+  if (s.stock[15]>=sprintGoal(s)) w.sprint=true;
+  const b=s.expanded&&bonusByItem.get(id);
+  if(b?.once)s.stock[b.good]+=b.amount;
+  const benefit=b?' · +'+String(b.amount).replace('.',',')+' '+goods[b.good]+(b.once?' eenmalig':' per beurt'):'';
+  record(s,copy.events.voorwerp+id+' geplaatst in Dorp · +1 aanzien'+benefit,before);
   return id;
 }
 

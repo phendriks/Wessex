@@ -10,7 +10,7 @@ function lobbyView(){
     <p>${esc(create?copy.lobby.kiesEenNaamEnEenDorpszegel:restoring?m.recoverInfo:m.joinInfo)}</p>
     ${create?'':'<label>'+esc(m.code)+'<input id="room" autocomplete="off"></label>'}
     ${restoring?'<label>'+esc(copy.lobby.privecodeVoorHerstelOpEenAnder)+'<input id="recovery" type="password" autocomplete="off"></label>':villageFields}
-    ${create?rulesView:''}
+    ${create?roundFields(true)+rulesView:''}
     ${create?btn('create',copy.lobby.nieuweWereldMaken):restoring?btn('resume',copy.ui.verderSpelen):btn('join',copy.lobby.nieuwDorpStichten)}
     <p>${esc(profile.active?m.access:m.guest)}</p>
     ${button('saves',esc(m.saves))} ${button('account',esc(m.account))}`;

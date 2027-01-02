@@ -3,7 +3,7 @@ function opportunities() {
     .filter(id=>quote(world,game,op,id)?.ready);
   const build=ready(buildings,'build');
   const learn=ready(studies,'learn');
-  const trade=!marketBlocked() && canTrade() && (game.stock.slice(0,13).some(n=>n>=1) ||
+  const trade=!marketBlocked() && canTrade() && (tradeGoods(game).some(i=>game.stock[i]>=1) ||
     session.offers.some(o=>o.from!==me && game.stock[o.want]>=o.ask));
   const visit=!solo && !unavailable() && game.turn-game.lastVisit>=10 &&
     roster.some(r=>r.id!==me&&(r.level[15]||r.level[17]));
@@ -49,6 +49,10 @@ function turnBar() {
   else if (!balance()) hint=game.turn>=timing(game).turns?copy.suggestions.wachtenOpDeAndereDorpen:copy.suggestions.jeVolgendeBeurtKomtVanzelfBeschikbaar;
   else if (auto) hint=copy.suggestions.deSimulatieSpeeltJeBeurten;
   else if (!actionsLeft(game)) hint=copy.suggestions.alleActiesGebruikt;
+  else if(next.op==='project'){
+    hint=next.id===-1?'Maak gereedschap':'Start '+expansion.projects[next.id].name;
+    link='projects';
+  }
   else if (learn.length&&(next.op==='learn'||!build.length)) {
     hint=(copy.ui.onderzoek+' ')+studies[research].name;
     link=toLearn;
@@ -69,7 +73,7 @@ function turnBar() {
   const event=eventAt(world,turnNumber(game));
   const note=inLobby()?copy.suggestions.deelDeWereldcodeVoorDeStart:!solo&&!ended()?(copy.suggestions.tijdvakVan+' ')+timing(game).windowHours+' uur · '+game.pace.strikes+'/'+timing(game).strikeLimit+' strikes'+(game.hungry?' · Voedseltekort':event>=0?' · '+events[event]:''):game.hungry?words(copy.help.shortage,{loss:fmt((1-balanceConfig.hungryProduction)*100)}):event>=0?events[event]:
     active?copy.suggestions.jeOntvangtAutomatischGrondstoffenBijDe:'';
-  const empty=!waiting && !trade && (!actionsLeft(game)||!(build.length||learn.length||visit||gifts));
+  const empty=next.op!=='project'&&!waiting && !trade && (!actionsLeft(game)||!(build.length||learn.length||visit||gifts));
   const counter=`<div class="actionCount" aria-label="${actionsLeft(game)} acties over">
     <strong>${actionsLeft(game)}/${timing(game).actions}</strong> acties over</div>`;
   $('task').innerHTML=`<div class="advice"><small>${ended()?copy.ui.spelAfgelopen:copy.suggestions.suggestie}</small>
